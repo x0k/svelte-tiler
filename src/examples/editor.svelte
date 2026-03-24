@@ -33,6 +33,8 @@
 
   import * as tiles from './tiles.js';
 
+  import * as tiles from './tiles.js';
+
   const names = new Map<string, string>();
   const content = new SvelteMap<string, string>();
 
