@@ -19,6 +19,7 @@
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';
   import * as Tabs from '#lib/tiles/tabs.svelte';
+  import * as STabs from '#lib/tiles/stabs.svelte';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
 
@@ -51,7 +52,7 @@
 
   const ctx = new TilerContext({
     dnd,
-    definitions: { leaf: Leaf, split: Split, tabs: Tabs },
+    definitions: { leaf: Leaf, split: Split, tabs: Tabs, stabs: STabs },
   });
   setTilerContext(ctx);
 

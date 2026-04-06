@@ -1,14 +1,23 @@
 <script lang="ts">
-  import { fromConstant, fromRecord } from '$lib/shared/registry.js';
-  import { ClonedGhost, DndContext } from '$lib/shared/dnd.svelte.js';
-  import { Tiler, type Tiles } from '$lib/index.js';
-  import * as Leaf from '$lib/tiles/leaf.svelte';
-  import * as Tabs2 from '$lib/tiles/tabs2.svelte';
+  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { Tiler, type Tile, type Tiles } from '#lib/index.js';
+  import * as Leaf from '#lib/tiles/leaf.svelte';
+  import * as STabs from '#lib/tiles/stabs.svelte';
 
   import * as tiles from './tiles.js';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
-  const createTabs = Tabs2.setup({
+  const createTabs = STabs.setup({
     bars: fromRecord({
       default: bar,
     }),
@@ -24,27 +33,44 @@
     })
   );
 
-  let portalEl: HTMLDivElement;
-  const dnd = new DndContext({
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
+  const dnd = createDnd({
+    platform: dndPlatform,
+    resolveTarget,
+    itemType: itemType<Tile>(),
     plugins: [
-      new ClonedGhost({
-        get container() {
-          return portalEl;
-        },
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
       }),
+      ghost(),
     ],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
   });
 </script>
 
-<div class="tabs2" bind:this={portalEl}>
+<div class="stabs" bind:this={portalEl}>
   <Tiler
     bind:layout
-    definitions={{ ...tiles, leaf: Leaf, tabs2: Tabs2 }}
+    definitions={{ ...tiles, leaf: Leaf, stabs: STabs }}
     {dnd}
   />
 </div>
 
-{#snippet bar(tile: Tiles['tabs2'])}
+{#snippet bar(tile: Tiles['stabs'])}
   <div class="tabs-bar">
     {#each tile.titles as title}
       <div class="tabs-header">
@@ -59,7 +85,7 @@
 {/snippet}
 
 <style>
-  :global .example .tabs2 {
+  :global .example .stabs {
     --color-bg: #f8f8f2;
     --color-selected: #ccccc7;
     --color-success: #a6e22e;
@@ -68,7 +94,7 @@
     color: var(--color-text);
     height: 200px;
 
-    [data-tabs2] {
+    [data-stabs] {
       display: flex;
       flex-direction: column;
       gap: 8px;
