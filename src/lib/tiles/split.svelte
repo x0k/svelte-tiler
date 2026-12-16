@@ -17,7 +17,6 @@
   import { targetOf } from '@x0k/svelte-dnd';
 
   import type { TilerContext } from '#lib/context.js';
-  import { getDropOperation, getTileDropTargetInfo } from '#lib/dnd.js';
   import Provider from '#lib/provider.svelte';
 
   declare module '../model.js' {
@@ -98,10 +97,10 @@
     i: number
   ) {
     if (tile.children.length === 2) {
-      const op = getDropOperation(ctx);
+      const op = ctx.getDropOperation();
       const droppable = op ? targetOf(op) : undefined;
       const targetInfo = droppable
-        ? getTileDropTargetInfo(droppable)
+        ? ctx.getTileDropTargetInfo(droppable)
         : undefined;
       if (
         !op ||

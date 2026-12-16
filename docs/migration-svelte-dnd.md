@@ -99,7 +99,7 @@ removed from its parent tile before the target's `onDrop` runs — and record
 the metadata the bundled tiles need:
 
 ```ts
-import { createTileDraggable, isOwnChild } from 'svelte-tiler';
+import { createTileDraggable } from 'svelte-tiler';
 
 const draggable = createTileDraggable(ctx, {
   id: t.id,
@@ -107,7 +107,8 @@ const draggable = createTileDraggable(ctx, {
   childIndex: i,
   data: () => payload,
 });
-// inside a droppable: isOwnChild(draggable, tile.id), getTileDragSourceInfo(draggable)
+// inside a droppable: ctx.isOwnChild(draggable, tile.id),
+// ctx.getTileDragSourceInfo(draggable)
 ```
 
 ## Sensor behavior differences

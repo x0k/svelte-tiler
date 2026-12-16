@@ -171,8 +171,6 @@
   import {
     createTileDraggable,
     createTileDroppable,
-    getTileDragSourceInfo,
-    isOwnChild,
     type TileDraggable,
     type TileDroppable,
   } from '#lib/dnd.js';
@@ -225,7 +223,7 @@
     return (
       data?.type === 'tabs' &&
       !(
-        isOwnChild(draggable, ownTile.id) &&
+        ctx.isOwnChild(draggable, ownTile.id) &&
         data.children.length === 1 &&
         ownTile.children.length === 1 &&
         data.children[0].id === ownTile.children[0].id
@@ -362,8 +360,9 @@
         } else if (
           ownTile.headersDirection !== 'none'
             ? (ownTile.headersDirection === 'row' ? hpart : vpart) === 'end'
-            : isOwnChild(draggable, ownTile.id) &&
-              (getTileDragSourceInfo(draggable)?.childIndex ?? Infinity) <= i
+            : ctx.isOwnChild(draggable, ownTile.id) &&
+              (ctx.getTileDragSourceInfo(draggable)?.childIndex ?? Infinity) <=
+                i
         ) {
           i++;
         }
@@ -406,8 +405,8 @@
         const draggedId = tabs.children[0].id;
         if (isCenter) {
           let i = ownTile.children.findIndex((t) => t.id === draggedId);
-          if (i < 0 && isOwnChild(draggable, ownTile.id)) {
-            i = getTileDragSourceInfo(draggable)!.childIndex;
+          if (i < 0 && ctx.isOwnChild(draggable, ownTile.id)) {
+            i = ctx.getTileDragSourceInfo(draggable)!.childIndex;
           }
           ctx.insertInto<'tabs'>(
             ownTile,

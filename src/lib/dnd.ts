@@ -1,7 +1,6 @@
 import {
   createDraggable,
   createDroppable,
-  type AnyPlatform,
   type Dnd,
   type Draggable,
   type DragOperation,
@@ -28,20 +27,6 @@ export interface TileDragSourceInfo {
   childIndex: number;
 }
 
-const dragSourceInfos = new WeakMap<object, TileDragSourceInfo>();
-const dropOperations = new WeakMap<TilerContext, DragOperation<Tile>>();
-
-/**
- * The operation currently having its source removed by `onBeforeDrop`, if
- * any. Use this instead of `operation(dnd)` when reacting to source removal
- * so concurrent pointer drags don't resolve to another operation.
- */
-export function getDropOperation(
-  ctx: TilerContext
-): DragOperation<Tile> | undefined {
-  return dropOperations.get(ctx);
-}
-
 export interface CreateTileDraggableOptions {
   /** Stable identity within the context (unique per dragged tile). */
   id: string;
@@ -66,39 +51,16 @@ export function createTileDraggable(
     id: options.id,
     data: options.data,
     onBeforeDrop: ({ op }) => {
-      const previous = dropOperations.get(ctx);
-      dropOperations.set(ctx, op);
-      try {
+      ctx.withDropOperation(op, () => {
         ctx.removeChildFromTile(options.parentTileId, options.childIndex);
-      } finally {
-        if (previous === undefined) {
-          dropOperations.delete(ctx);
-        } else {
-          dropOperations.set(ctx, previous);
-        }
-      }
+      });
     },
   });
-  dragSourceInfos.set(entity, {
+  ctx.registerTileDragSource(entity, {
     parentTileId: options.parentTileId,
     childIndex: options.childIndex,
   });
   return entity;
-}
-
-/** Source info recorded by `createTileDraggable`, or `undefined` for foreign draggables. */
-export function getTileDragSourceInfo(
-  draggable: Draggable<unknown, unknown, AnyPlatform>
-): TileDragSourceInfo | undefined {
-  return dragSourceInfos.get(draggable);
-}
-
-/** Whether `draggable` is a child of the tile with id `tileId`. */
-export function isOwnChild(
-  draggable: Draggable<unknown, unknown, AnyPlatform>,
-  tileId: string
-): boolean {
-  return dragSourceInfos.get(draggable)?.parentTileId === tileId;
 }
 
 // ── Tile drop targets ──
@@ -107,8 +69,6 @@ export interface TileDropTargetInfo {
   /** The tile that logically owns this target for the operation being dropped. */
   getTargetTileId(op: DragOperation<Tile>): string | undefined;
 }
-
-const dropTargetInfos = new WeakMap<object, TileDropTargetInfo>();
 
 export interface CreateTileDroppableOptions<
   Accepted extends Tile = Tile,
@@ -130,15 +90,8 @@ export function createTileDroppable<Accepted extends Tile = Tile>(
 ): TileDroppable {
   const { getTargetTileId, ...droppableOptions } = options;
   const entity = createDroppable(ctx.dnd, droppableOptions);
-  dropTargetInfos.set(entity, {
+  ctx.registerTileDropTarget(entity, {
     getTargetTileId: getTargetTileId ?? (() => undefined),
   });
   return entity;
-}
-
-/** Target info recorded by `createTileDroppable`, or `undefined` for foreign droppables. */
-export function getTileDropTargetInfo(
-  droppable: Droppable<unknown, unknown, AnyPlatform>
-): TileDropTargetInfo | undefined {
-  return dropTargetInfos.get(droppable);
 }
