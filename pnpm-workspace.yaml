@@ -1,2 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@x0k/svelte-dnd@0.2.0'
 onlyBuiltDependencies:
   - esbuild

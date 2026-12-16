@@ -2,6 +2,8 @@ import devtoolsJson from 'vite-plugin-devtools-json';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { sveltekit } from '@sveltejs/kit/vite';
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import Icons from 'unplugin-icons/vite';
 
 import {
@@ -13,7 +15,15 @@ import {
 export default defineConfig({
   assetsInclude: ['**/*.md'],
   plugins: [
-    sveltekit(),
+    sveltekit({
+      adapter: adapter(),
+      preprocess: vitePreprocess({ script: true }),
+      compilerOptions: {
+        experimental: {
+          async: true,
+        },
+      },
+    }),
     devtoolsJson(),
     Icons({ compiler: 'svelte' }),
     markedImport(),

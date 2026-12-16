@@ -47,8 +47,12 @@ let { tile = $bindable(), child }: TileProps<'myTile'> = $props();
 
 ## Shared
 
-If needed, reuse code from the `shared` modules (for example, drag-and-drop helpers).
+If needed, reuse code from the `shared` modules.
+
+Drag-and-drop is provided by [`@x0k/svelte-dnd`](https://github.com/x0k/svelte-dnd): entities are created with `createDraggable`/`createDroppable` on the context's `dnd` (`ctx.dnd`), bound with the `drag`/`drop`/`dragHandle` attachments, and inspected with helpers such as `isDragged`/`isOver`/`payloadOf`.
 
 ```ts
-import { Draggable } from 'svelte-tiler/shared/dnd.svelte';
+import type { Draggable } from '@x0k/svelte-dnd';
 ```
+
+For tile drag sources that should remove the dragged child from its parent on drop, use `createTileDraggable` (and `createTileDroppable` for drop targets) from `svelte-tiler`.

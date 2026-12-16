@@ -41,7 +41,9 @@
   import ChevronRight from '~icons/codicon/chevron-right';
   import ChevronDown from '~icons/codicon/chevron-down';
 
-  import { DragSource } from '$lib/shared/dnd.svelte.js';
+  import { drag, isDragged } from '@x0k/svelte-dnd';
+
+  import type { TileDraggable } from '#lib/index.js';
 
   import {
     getFileExtension,
@@ -60,7 +62,7 @@
   }: {
     node: TreeNode;
     level?: number;
-    createDraggable: (node: TreeNode) => DragSource;
+    createDraggable: (node: TreeNode) => TileDraggable;
     onFileClick: (node: FileNode) => void;
   } = $props();
 
@@ -93,7 +95,7 @@
 
 {#if node.type === 'folder'}
   <div
-    {@attach draggable.register}
+    {@attach drag(draggable)}
     class="item folder indent"
     style="padding-left: {padding}px"
     onclick={() => (open = !open)}
@@ -128,8 +130,8 @@
   {/if}
 {:else}
   <div
-    {@attach draggable.register}
-    data-dragged={draggable.isDragged}
+    {@attach drag(draggable)}
+    data-dragged={isDragged(draggable)}
     class="item file indent"
     role="treeitem"
     aria-selected="false"

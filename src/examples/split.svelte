@@ -1,11 +1,24 @@
 <script lang="ts">
-  import { fromConstant } from '$lib/shared/registry.js';
-  import { Tiler, type Tiles } from '$lib/index.js';
-  import * as Leaf from '$lib/tiles/leaf.svelte';
-  import * as Split from '$lib/tiles/split.svelte';
-  import * as Tabs from '$lib/tiles/tabs.svelte';
+  import { fromConstant } from '#lib/shared/registry.js';
+  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { Tiler, type Tile, type Tiles } from '#lib/index.js';
+  import * as Leaf from '#lib/tiles/leaf.svelte';
+  import * as Split from '#lib/tiles/split.svelte';
+
+  import * as tiles from './tiles.js';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
+
+  const dnd = createDnd({
+    platform,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 
   let layout = $state(
     Split.create({
@@ -36,7 +49,11 @@
 </script>
 
 <div class="split">
-  <Tiler bind:layout definitions={{ leaf: Leaf, split: Split, tabs: Tabs }} />
+  <Tiler
+    bind:layout
+    definitions={{ ...tiles, leaf: Leaf, split: Split }}
+    {dnd}
+  />
 </div>
 
 {#snippet leaf(tile: Tiles['leaf'])}

@@ -3,25 +3,34 @@
 A small, unstyled library for building tiling user interfaces.
 
 ```sh
-npm i svelte-tiler
+npm i svelte-tiler @x0k/svelte-dnd
 ```
 
 **Features**:
 
 - Serializable state
 - Type-safe model extension
-- No external dependencies
+- Drag & drop powered by [`@x0k/svelte-dnd`](https://github.com/x0k/svelte-dnd)
 
 ## Usage
 
 ```svelte
 <script>
   import { fromConstant } from 'svelte-tiler/shared/registry';
-  import { Tiler, type Tiles } from 'svelte-tiler';
+  import { Tiler, type Tile, type Tiles } from 'svelte-tiler';
   import * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
   import * as Tabs from 'svelte-tiler/tiles/tabs.svelte';
+  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
+
+  const dnd = createDnd({
+    platform,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor()],
+  });
 
   let layout = $state(
     Tabs.create({
@@ -34,7 +43,7 @@ npm i svelte-tiler
   );
 </script>
 
-<Tiler bind:layout definitions={{ leaf: Leaf, tabs: Tabs }} />
+<Tiler bind:layout definitions={{ leaf: Leaf, tabs: Tabs }} {dnd} />
 
 {#snippet leaf(tile: Tiles['leaf'])}
   {tile.name}
@@ -176,18 +185,50 @@ Example:
 
 ```svelte
 <script lang="ts">
-  import { Panel, TilerContext, setTilerContext } from 'svelte-tiler';
+  import {
+    Panel,
+    TilerContext,
+    setTilerContext,
+    type Tile,
+  } from 'svelte-tiler';
+  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+
+  const dnd = createDnd({
+    platform,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor()],
+  });
 
   const ctx = new TilerContext({
-    definitions: {
-      /* your tiles */
-    },
+    dnd,
+    definitions: {/* your tiles */},
   });
 
   setTilerContext(ctx);
 </script>
 
 <Panel bind:layout />
+```
+
+The `dnd` option is required: `Tiler`/`TilerContext` do not create one for you. Add plugins such as the cloned-element ghost when creating it:
+
+```svelte
+<script lang="ts">
+  import type { Tile } from 'svelte-tiler';
+  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+
+  let portalEl: HTMLDivElement;
+  const dnd = createDnd({
+    platform,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
+  });
+</script>
 ```
 
 Using a custom TilerContext allows you to:

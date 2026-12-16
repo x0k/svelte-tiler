@@ -43,9 +43,9 @@ export type TileComponent<T extends TileType> = Component<
 >;
 
 export type TileArrayProperties<T extends TileType> = {
-  [K in keyof Tiles[T] as Tiles[T][K] extends Array<any>
-    ? K
-    : never]: Tiles[T][K];
+  [
+    K in keyof Tiles[T] as Tiles[T][K] extends Array<any> ? K : never
+  ]: Tiles[T][K];
 };
 
 export type TileArrayProperty<T extends TileType> =

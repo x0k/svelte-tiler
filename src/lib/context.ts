@@ -1,8 +1,14 @@
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
-import { DndContext } from './shared/dnd.svelte.ts';
-
+import type { DragOperation } from '@x0k/svelte-dnd';
+import type {
+  TileDnd,
+  TileDraggable,
+  TileDragSourceInfo,
+  TileDropTargetInfo,
+  TileDroppable,
+} from './dnd.ts';
 import type {
   Tile,
   TileComponent,
@@ -29,7 +35,12 @@ export type TileDefinitions = { [T in TileType]: TileDefinition<T> };
 
 export interface TilerContextOptions {
   definitions: TileDefinitions;
-  dnd?: DndContext<Tile>;
+  /**
+   * Drag-and-drop context (from `@x0k/svelte-dnd`), created via `createDnd`
+   * with the DOM platform and the plugins you need (at minimum
+   * `pointerSensor()` for drags to work).
+   */
+  dnd: TileDnd;
 }
 
 export class TilerContext {
@@ -41,12 +52,58 @@ export class TilerContext {
   protected tiles = new SvelteMap<string, WeakRef<Tile>>();
   protected parents = new WeakMap<Tile, Tile>();
   protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
+  protected dragSourceInfos = new WeakMap<TileDraggable, TileDragSourceInfo>();
+  protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
+  protected dropOperation: DragOperation<Tile> | undefined;
 
-  readonly dnd: DndContext<Tile>;
+  readonly dnd: TileDnd;
 
   constructor(options: TilerContextOptions) {
     this.definitions = options.definitions;
-    this.dnd = options.dnd ?? new DndContext();
+    this.dnd = options.dnd;
+  }
+
+  /**
+   * The operation currently having its source removed by `onBeforeDrop`, if
+   * any. Use this instead of `operation(dnd)` when reacting to source removal
+   * so concurrent pointer drags don't resolve to another operation.
+   */
+  getDropOperation(): DragOperation<Tile> | undefined {
+    return this.dropOperation;
+  }
+
+  withDropOperation(op: DragOperation<Tile>, fn: () => void) {
+    const previous = this.dropOperation;
+    this.dropOperation = op;
+    try {
+      fn();
+    } finally {
+      this.dropOperation = previous;
+    }
+  }
+
+  registerTileDragSource(draggable: TileDraggable, info: TileDragSourceInfo) {
+    this.dragSourceInfos.set(draggable, info);
+  }
+
+  getTileDragSourceInfo(
+    draggable: TileDraggable
+  ): TileDragSourceInfo | undefined {
+    return this.dragSourceInfos.get(draggable);
+  }
+
+  isOwnChild(draggable: TileDraggable, tileId: string): boolean {
+    return this.getTileDragSourceInfo(draggable)?.parentTileId === tileId;
+  }
+
+  registerTileDropTarget(droppable: TileDroppable, info: TileDropTargetInfo) {
+    this.dropTargetInfos.set(droppable, info);
+  }
+
+  getTileDropTargetInfo(
+    droppable: TileDroppable
+  ): TileDropTargetInfo | undefined {
+    return this.dropTargetInfos.get(droppable);
   }
 
   registerTile(
