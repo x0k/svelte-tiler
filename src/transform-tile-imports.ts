@@ -34,16 +34,16 @@ export function transformTileImports(ast: Program): Program {
     ImportDeclaration(node: TypedImportDeclaration) {
       const source = (node.source as Literal).value as string;
 
-      if (source.startsWith('$lib/shared/')) {
+      if (source.startsWith('#lib/shared/')) {
         const newSource = source
-          .replace('$lib', 'svelte-tiler')
+          .replace('#lib', 'svelte-tiler')
           .replace(/\.js$/, '');
 
         (node.source as Literal).value = newSource;
         if ((node.source as Literal).raw) {
           (node.source as Literal).raw = `'${newSource}'`;
         }
-      } else if (source.startsWith('$lib/')) {
+      } else if (source.startsWith('#lib/')) {
         if (firstLibImportIndex === -1) {
           firstLibImportIndex = ast.body.indexOf(node as any);
         }

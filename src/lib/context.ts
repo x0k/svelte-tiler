@@ -1,8 +1,7 @@
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
-import { DndContext } from './shared/dnd.svelte.ts';
-
+import type { TileDnd } from './dnd.ts';
 import type {
   Tile,
   TileComponent,
@@ -29,7 +28,12 @@ export type TileDefinitions = { [T in TileType]: TileDefinition<T> };
 
 export interface TilerContextOptions {
   definitions: TileDefinitions;
-  dnd?: DndContext<Tile>;
+  /**
+   * Drag-and-drop context (from `@x0k/svelte-dnd`), created via `createDnd`
+   * with the DOM platform and the plugins you need (at minimum
+   * `pointerSensor()` for drags to work).
+   */
+  dnd: TileDnd;
 }
 
 export class TilerContext {
@@ -42,11 +46,11 @@ export class TilerContext {
   protected parents = new WeakMap<Tile, Tile>();
   protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
 
-  readonly dnd: DndContext<Tile>;
+  readonly dnd: TileDnd;
 
   constructor(options: TilerContextOptions) {
     this.definitions = options.definitions;
-    this.dnd = options.dnd ?? new DndContext();
+    this.dnd = options.dnd;
   }
 
   registerTile(

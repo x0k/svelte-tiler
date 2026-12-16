@@ -13,13 +13,9 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { marked } from 'marked';
 import markedAlert from 'marked-alert';
 import { parse, print } from 'svelte/compiler';
-import { format } from 'prettier';
+import { format } from 'oxfmt';
 
 import { transformTileImports } from './transform-tile-imports.ts';
-
-const prettierConfig = readFile(path.join(__dirname, '..', '.prettierrc')).then(
-  (f) => JSON.parse(f.toString())
-);
 
 const shiki = createHighlighterCoreSync({
   themes: [monokai],
@@ -157,7 +153,7 @@ function fixImportsAndStyles(code: string): string {
   return code
     .replace(`  import * as tiles from './tiles.js';\n\n`, '')
     .replace(/\.\.\.tiles, /, '')
-    .replaceAll('$lib', 'svelte-tiler')
+    .replaceAll('#lib', 'svelte-tiler')
     .replaceAll('/index.js', '')
     .replaceAll('.js', '')
     .replaceAll(':global .example', ':global');
@@ -171,16 +167,12 @@ async function fixTileImports(code: string): Promise<string> {
   if (ast.instance) {
     ast.instance.content = transformTileImports(ast.instance.content);
   }
-  const transformed = print(ast)
-    .code.replace('../model.js', 'svelte-tiler')
-    // TODO: It seems that the print statement is missing the keyword `module`.
-    // Remove this line when the problem is fixed.
-    // https://github.com/sveltejs/svelte/issues/17720
-    .replace("declare 'svelte-tiler'", "declare module 'svelte-tiler'")
-    .replaceAll(/\[(\w+)\s+extends\s+keyof\s+([^\]]+)\]/g, '[$1 in keyof $2]');
-  const config = await prettierConfig;
-  return format(transformed, {
-    ...config,
-    parser: 'svelte',
+  const transformed = print(ast).code.replace('../model.js', 'svelte-tiler');
+  const formatted = await format('tile.svelte', transformed, {
+    useTabs: false,
+    singleQuote: true,
+    trailingComma: 'es5',
+    printWidth: 80,
   });
+  return formatted.code;
 }

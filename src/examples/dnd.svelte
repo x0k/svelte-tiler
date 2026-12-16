@@ -5,13 +5,14 @@
     createDroppable,
     drag,
     drop,
-    ghost,
     isDragged,
     isOver,
-    pointerSensor,
-    autoscroll,
-    type Draggable,
-  } from '$lib/dnd3/index.js';
+    itemType,
+  } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import { autoscroll } from '@x0k/svelte-dnd/plugins/autoscroll';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
 
   interface Item {
     id: string;
@@ -24,7 +25,9 @@
 
   let portalEl: HTMLDivElement;
 
-  const dnd = createDnd<Item>({
+  const dnd = createDnd({
+    platform,
+    itemType: itemType<Item>(),
     plugins: [
       pointerSensor(),
       ghost({ portalTo: () => portalEl }),
@@ -61,7 +64,7 @@
   function createColumnDroppable(column: ColumnId) {
     return createDroppable(dnd, {
       id: `column-${column}`,
-      onDrop(_data, draggable) {
+      onDrop({ draggable }) {
         moveTo(draggable.id, column);
       },
     });
@@ -74,20 +77,6 @@
     a: createColumnDroppable('a'),
     b: createColumnDroppable('b'),
   };
-
-  const draggables = new Map<string, Draggable<Item>>();
-
-  function draggableFor(item: Item): Draggable<Item> {
-    let draggable = draggables.get(item.id);
-    if (!draggable) {
-      draggable = createDraggable(dnd, {
-        id: item.id,
-        data: () => findItem(item.id)?.item,
-      });
-      draggables.set(item.id, draggable);
-    }
-    return draggable;
-  }
 </script>
 
 <div class="board" bind:this={portalEl}>
@@ -100,7 +89,10 @@
     >
       <h2>{i === 0 ? 'First' : 'Second'}</h2>
       {#each columns[column] as item (item.id)}
-        {@const draggable = draggableFor(item)}
+        {@const draggable = createDraggable(dnd, {
+          id: item.id,
+          data: () => item,
+        })}
         <div
           class="item"
           class:dragged={isDragged(draggable)}

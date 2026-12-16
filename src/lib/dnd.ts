@@ -1,55 +1,119 @@
 import {
-  DragSource,
-  DropTarget,
+  createDraggable,
+  createDroppable,
+  type AnyPlatform,
+  type Dnd,
   type Draggable,
-  type DragSourceOptions,
-  type StopEvent,
-} from './shared/dnd.svelte.js';
-import type { Tile } from './model.js';
+  type Droppable,
+  type DroppableOptions,
+} from '@x0k/svelte-dnd';
+
 import type { TilerContext } from './context.ts';
+import type { Tile } from './model.js';
 
-export class TileDropTarget<T extends Tile> extends DropTarget<Tile, T> {
-  protected tilerCtx: TilerContext;
+/** The drag-and-drop context carried by a `TilerContext` (see `@x0k/svelte-dnd`). */
+export type TileDnd = Dnd<Tile>;
 
-  constructor(
-    ctx: TilerContext,
-    public readonly tileId: string
-  ) {
-    super(ctx.dnd);
-    this.tilerCtx = ctx;
-  }
+/** A draggable carrying a `Tile` payload (see `createTileDraggable`). */
+export type TileDraggable = Draggable<Tile>;
 
-  getTargetTileId(): string | undefined {
-    return this.tileId;
-  }
+/** A droppable accepting `Tile` payloads (see `createTileDroppable`). */
+export type TileDroppable = Droppable<Tile>;
 
-  protected isOwnChild(d: Draggable): d is TileDragSource {
-    return d instanceof TileDragSource && this.tileId === d.parentTileId;
-  }
-}
+// ── Tile drag sources ──
 
-export interface TileDragSourceOptions extends DragSourceOptions<Tile> {
+export interface TileDragSourceInfo {
   parentTileId: string;
   childIndex: number;
 }
 
-export class TileDragSource extends DragSource<Tile> {
-  protected tilerCtx: TilerContext;
+const dragSourceInfos = new WeakMap<object, TileDragSourceInfo>();
 
-  readonly parentTileId: string;
-  readonly childIndex: number;
+export interface CreateTileDraggableOptions {
+  /** Stable identity within the context (unique per dragged tile). */
+  id: string;
+  /** Lazy payload provider, read at drop time. */
+  data?: () => Tile | undefined;
+  /** Id of the tile the dragged child currently belongs to. */
+  parentTileId: string;
+  /** Index of the dragged child within `parentTileId`. */
+  childIndex: number;
+}
 
-  constructor(ctx: TilerContext, options: TileDragSourceOptions) {
-    super(ctx.dnd, options);
-    this.tilerCtx = ctx;
-    this.parentTileId = options.parentTileId;
-    this.childIndex = options.childIndex;
-  }
+/**
+ * Creates a draggable for a tile child. On a successful drop the child is
+ * removed from its parent tile (`removeChildFromTile`) before the target's
+ * `onDrop` runs, mirroring the previous `TileDragSource` behavior.
+ */
+export function createTileDraggable(
+  ctx: TilerContext,
+  options: CreateTileDraggableOptions
+): TileDraggable {
+  const entity = createDraggable(ctx.dnd, {
+    id: options.id,
+    data: options.data,
+    onBeforeDrop: () =>
+      ctx.removeChildFromTile(options.parentTileId, options.childIndex),
+  });
+  dragSourceInfos.set(entity, {
+    parentTileId: options.parentTileId,
+    childIndex: options.childIndex,
+  });
+  return entity;
+}
 
-  onStop({ reason }: StopEvent): void {
-    if (reason !== 'drop') {
-      return;
-    }
-    this.tilerCtx.removeChildFromTile(this.parentTileId, this.childIndex);
-  }
+/** Source info recorded by `createTileDraggable`, or `undefined` for foreign draggables. */
+export function getTileDragSourceInfo(
+  draggable: Draggable<unknown, unknown, AnyPlatform>
+): TileDragSourceInfo | undefined {
+  return dragSourceInfos.get(draggable);
+}
+
+/** Whether `draggable` is a child of the tile with id `tileId`. */
+export function isOwnChild(
+  draggable: Draggable<unknown, unknown, AnyPlatform>,
+  tileId: string
+): boolean {
+  return dragSourceInfos.get(draggable)?.parentTileId === tileId;
+}
+
+// ── Tile drop targets ──
+
+export interface TileDropTargetInfo {
+  getTargetTileId(): string | undefined;
+}
+
+const dropTargetInfos = new WeakMap<object, TileDropTargetInfo>();
+
+export interface CreateTileDroppableOptions<
+  Accepted extends Tile = Tile,
+> extends Omit<DroppableOptions<Tile, Accepted, Tile>, 'id'> {
+  /** Stable identity within the context. */
+  id: string;
+  /**
+   * The tile this target logically belongs to (defaults to `undefined`).
+   * Tile definitions such as `split` consult it when a dragged child is
+   * removed to decide whether they may collapse.
+   */
+  getTargetTileId?: () => string | undefined;
+}
+
+/** Creates a droppable and records it as a tile drop target. */
+export function createTileDroppable<Accepted extends Tile = Tile>(
+  ctx: TilerContext,
+  options: CreateTileDroppableOptions<Accepted>
+): TileDroppable {
+  const { getTargetTileId, ...droppableOptions } = options;
+  const entity = createDroppable(ctx.dnd, droppableOptions);
+  dropTargetInfos.set(entity, {
+    getTargetTileId: getTargetTileId ?? (() => undefined),
+  });
+  return entity;
+}
+
+/** Target info recorded by `createTileDroppable`, or `undefined` for foreign droppables. */
+export function getTileDropTargetInfo(
+  droppable: Droppable<unknown, unknown, AnyPlatform>
+): TileDropTargetInfo | undefined {
+  return dropTargetInfos.get(droppable);
 }
