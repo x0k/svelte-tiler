@@ -29,6 +29,9 @@
     itemType: itemType<Tile>(),
     plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
   });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 </script>
 
 <div class="tabs" bind:this={portalEl}>

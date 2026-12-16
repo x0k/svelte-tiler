@@ -16,6 +16,9 @@
     itemType: itemType<Tile>(),
     plugins: [pointerSensor()],
   });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 
   let layout = $state(
     Split.create({

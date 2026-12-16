@@ -37,7 +37,8 @@ const ctx = new TilerContext({ dnd, definitions });
 After — the sensor is a plugin, and the platform is explicit:
 
 ```ts
-import { createDnd, itemType, type Tile } from '@x0k/svelte-dnd';
+import type { Tile } from 'svelte-tiler';
+import { createDnd, itemType } from '@x0k/svelte-dnd';
 import * as platform from '@x0k/svelte-dnd/platforms/dom';
 import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 import { ghost } from '@x0k/svelte-dnd/plugins/ghost';

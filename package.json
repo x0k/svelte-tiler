@@ -84,7 +84,7 @@
     "@types/estree": "^1.0.11",
     "@types/node": "^26.6.12",
     "@vitest/browser-playwright": "^5.1.2",
-    "@x0k/svelte-dnd": "^0.0.2",
+    "@x0k/svelte-dnd": "^0.2.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-svelte": "^3.24.1",
@@ -107,8 +107,8 @@
     "zimmerframe": "^1.1.5"
   },
   "peerDependencies": {
-    "@x0k/svelte-dnd": "^0.0.2",
+    "@x0k/svelte-dnd": "^0.2.0",
     "svelte": "^5.40.0"
   },
-  "packageManager": "pnpm@10.28.0"
+  "packageManager": "pnpm@12.9.0"
 }

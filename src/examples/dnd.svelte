@@ -34,6 +34,9 @@
       autoscroll(),
     ],
   });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 
   let columns = $state<Record<ColumnId, Item[]>>({
     a: [

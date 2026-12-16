@@ -4,6 +4,7 @@ import {
   type AnyPlatform,
   type Dnd,
   type Draggable,
+  type DragOperation,
   type Droppable,
   type DroppableOptions,
 } from '@x0k/svelte-dnd';
@@ -28,6 +29,18 @@ export interface TileDragSourceInfo {
 }
 
 const dragSourceInfos = new WeakMap<object, TileDragSourceInfo>();
+const dropOperations = new WeakMap<TilerContext, DragOperation<Tile>>();
+
+/**
+ * The operation currently having its source removed by `onBeforeDrop`, if
+ * any. Use this instead of `operation(dnd)` when reacting to source removal
+ * so concurrent pointer drags don't resolve to another operation.
+ */
+export function getDropOperation(
+  ctx: TilerContext
+): DragOperation<Tile> | undefined {
+  return dropOperations.get(ctx);
+}
 
 export interface CreateTileDraggableOptions {
   /** Stable identity within the context (unique per dragged tile). */
@@ -52,8 +65,19 @@ export function createTileDraggable(
   const entity = createDraggable(ctx.dnd, {
     id: options.id,
     data: options.data,
-    onBeforeDrop: () =>
-      ctx.removeChildFromTile(options.parentTileId, options.childIndex),
+    onBeforeDrop: ({ op }) => {
+      const previous = dropOperations.get(ctx);
+      dropOperations.set(ctx, op);
+      try {
+        ctx.removeChildFromTile(options.parentTileId, options.childIndex);
+      } finally {
+        if (previous === undefined) {
+          dropOperations.delete(ctx);
+        } else {
+          dropOperations.set(ctx, previous);
+        }
+      }
+    },
   });
   dragSourceInfos.set(entity, {
     parentTileId: options.parentTileId,
@@ -80,7 +104,8 @@ export function isOwnChild(
 // ── Tile drop targets ──
 
 export interface TileDropTargetInfo {
-  getTargetTileId(): string | undefined;
+  /** The tile that logically owns this target for the operation being dropped. */
+  getTargetTileId(op: DragOperation<Tile>): string | undefined;
 }
 
 const dropTargetInfos = new WeakMap<object, TileDropTargetInfo>();
@@ -95,7 +120,7 @@ export interface CreateTileDroppableOptions<
    * Tile definitions such as `split` consult it when a dragged child is
    * removed to decide whether they may collapse.
    */
-  getTargetTileId?: () => string | undefined;
+  getTargetTileId?: (op: DragOperation<Tile>) => string | undefined;
 }
 
 /** Creates a droppable and records it as a tile drop target. */

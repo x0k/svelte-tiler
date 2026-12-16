@@ -74,6 +74,9 @@
     itemType: itemType<Tile>(),
     plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
   });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 
   const ctx = new TilerContext({
     dnd,

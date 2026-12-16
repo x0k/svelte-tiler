@@ -14,10 +14,10 @@
     type TileProps,
     type Tiles,
   } from '#lib/model.js';
-  import { operation, targetOf } from '@x0k/svelte-dnd';
+  import { targetOf } from '@x0k/svelte-dnd';
 
   import type { TilerContext } from '#lib/context.js';
-  import { getTileDropTargetInfo } from '#lib/dnd.js';
+  import { getDropOperation, getTileDropTargetInfo } from '#lib/dnd.js';
   import Provider from '#lib/provider.svelte';
 
   declare module '../model.js' {
@@ -98,14 +98,15 @@
     i: number
   ) {
     if (tile.children.length === 2) {
-      const op = operation(ctx.dnd);
+      const op = getDropOperation(ctx);
       const droppable = op ? targetOf(op) : undefined;
       const targetInfo = droppable
         ? getTileDropTargetInfo(droppable)
         : undefined;
       if (
+        !op ||
         !droppable ||
-        (targetInfo && tile.id !== targetInfo.getTargetTileId())
+        (targetInfo && tile.id !== targetInfo.getTargetTileId(op))
       ) {
         tick().then(() => {
           ctx.replace(tile, tile.children[1 - i]);
@@ -354,8 +355,13 @@
     }
   }
 
+  const resizerDraggables = new Map<
+    number,
+    ReturnType<typeof createResizerDraggable>
+  >();
+
   function createResizerDraggable(index: number) {
-    return createDraggable(dndCtx, {
+    const draggable = createDraggable(dndCtx, {
       id: `${tile.id}:resizer:${index}`,
       onStart({ draggable }) {
         resizerEl = elementOf(draggable)!;
@@ -396,7 +402,19 @@
         }
       },
     });
+    resizerDraggables.set(index, draggable);
+    return draggable;
   }
+
+  $effect(() => {
+    const count = tile.children.length;
+    for (const [index, draggable] of resizerDraggables) {
+      if (index >= count) {
+        draggable[Symbol.dispose]();
+        resizerDraggables.delete(index);
+      }
+    }
+  });
 
   let indexes = $derived(tile.weights.map((_, i) => i));
   // TODO: Implement the ability to collapse/expand

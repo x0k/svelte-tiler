@@ -151,8 +151,8 @@ export function markedImport(): Plugin {
 
 function fixImportsAndStyles(code: string): string {
   return code
-    .replace(`  import * as tiles from './tiles.js';\n\n`, '')
-    .replace(/\.\.\.tiles, /, '')
+    .replace(/\n[ \t]*import \* as tiles from '\.\/tiles\.js';\n/, '\n')
+    .replace(/\.\.\.tiles,\s*/, '')
     .replaceAll('#lib', 'svelte-tiler')
     .replaceAll('/index.js', '')
     .replaceAll('.js', '')
@@ -173,6 +173,10 @@ async function fixTileImports(code: string): Promise<string> {
     singleQuote: true,
     trailingComma: 'es5',
     printWidth: 80,
+    svelte: {},
   });
+  if (formatted.errors.length > 0) {
+    throw new Error(formatted.errors.map((error) => error.message).join('\n'));
+  }
   return formatted.code;
 }
