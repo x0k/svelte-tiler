@@ -18,9 +18,13 @@ async function dragResizer(container: HTMLElement, index: number, dx: number) {
   const splitRect = split.getBoundingClientRect();
   const resizerRect = resizer.getBoundingClientRect();
   const resizerCenterX = resizerRect.left + resizerRect.width / 2;
+  const targetX = Math.min(
+    Math.max(resizerCenterX + dx, splitRect.left + 1),
+    splitRect.right - 1
+  );
   await userEvent.dragAndDrop(resizer, split, {
     targetPosition: {
-      x: resizerCenterX + dx - splitRect.left,
+      x: targetX - splitRect.left,
       y: splitRect.height / 2,
     },
   } as never);
