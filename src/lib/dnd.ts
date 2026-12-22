@@ -11,14 +11,20 @@ import {
 import type { TilerContext } from './context.ts';
 import type { Tile } from './model.js';
 
+/** The DOM platform type used by tiler drag-and-drop contexts. */
+export type TilePlatform = typeof import('@x0k/svelte-dnd/platforms/dom');
+
 /** The drag-and-drop context carried by a `TilerContext` (see `@x0k/svelte-dnd`). */
-export type TileDnd = Dnd<Tile>;
+export type TileDnd = Dnd<Tile, TilePlatform>;
 
 /** A draggable carrying a `Tile` payload (see `createTileDraggable`). */
-export type TileDraggable = Draggable<Tile>;
+export type TileDraggable = Draggable<Tile, Tile, TilePlatform>;
 
 /** A droppable accepting `Tile` payloads (see `createTileDroppable`). */
-export type TileDroppable = Droppable<Tile>;
+export type TileDroppable = Droppable<Tile, Tile, TilePlatform>;
+
+/** An active tiler drag operation. */
+export type TileOperation = DragOperation<Tile, TilePlatform>;
 
 // ── Tile drag sources ──
 
@@ -31,7 +37,7 @@ export interface CreateTileDraggableOptions {
   /** Stable identity within the context (unique per dragged tile). */
   id: string;
   /** Lazy payload provider, read at drop time. */
-  data?: () => Tile | undefined;
+  data: () => Tile;
   /** Id of the tile the dragged child currently belongs to. */
   parentTileId: string;
   /** Index of the dragged child within `parentTileId`. */
@@ -67,12 +73,12 @@ export function createTileDraggable(
 
 export interface TileDropTargetInfo {
   /** The tile that logically owns this target for the operation being dropped. */
-  getTargetTileId(op: DragOperation<Tile>): string | undefined;
+  getTargetTileId(op: TileOperation): string | undefined;
 }
 
 export interface CreateTileDroppableOptions<
   Accepted extends Tile = Tile,
-> extends Omit<DroppableOptions<Tile, Accepted, Tile>, 'id'> {
+> extends Omit<DroppableOptions<Tile, Accepted, Tile, TilePlatform>, 'id'> {
   /** Stable identity within the context. */
   id: string;
   /**
@@ -80,7 +86,7 @@ export interface CreateTileDroppableOptions<
    * Tile definitions such as `split` consult it when a dragged child is
    * removed to decide whether they may collapse.
    */
-  getTargetTileId?: (op: DragOperation<Tile>) => string | undefined;
+  getTargetTileId?: (op: TileOperation) => string | undefined;
 }
 
 /** Creates a droppable and records it as a tile drop target. */

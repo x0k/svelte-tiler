@@ -1,13 +1,13 @@
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
-import type { DragOperation } from '@x0k/svelte-dnd';
 import type {
   TileDnd,
   TileDraggable,
   TileDragSourceInfo,
   TileDropTargetInfo,
   TileDroppable,
+  TileOperation,
 } from './dnd.ts';
 import type {
   Tile,
@@ -54,7 +54,7 @@ export class TilerContext {
   protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
   protected dragSourceInfos = new WeakMap<TileDraggable, TileDragSourceInfo>();
   protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
-  protected dropOperation: DragOperation<Tile> | undefined;
+  protected dropOperation: TileOperation | undefined;
 
   readonly dnd: TileDnd;
 
@@ -68,11 +68,11 @@ export class TilerContext {
    * any. Use this instead of `operation(dnd)` when reacting to source removal
    * so concurrent pointer drags don't resolve to another operation.
    */
-  getDropOperation(): DragOperation<Tile> | undefined {
+  getDropOperation(): TileOperation | undefined {
     return this.dropOperation;
   }
 
-  withDropOperation(op: DragOperation<Tile>, fn: () => void) {
+  withDropOperation(op: TileOperation, fn: () => void) {
     const previous = this.dropOperation;
     this.dropOperation = op;
     try {

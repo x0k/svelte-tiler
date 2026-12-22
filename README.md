@@ -20,7 +20,7 @@ npm i svelte-tiler @x0k/svelte-dnd
   import { Tiler, type Tile, type Tiles } from 'svelte-tiler';
   import * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
   import * as Tabs from 'svelte-tiler/tiles/tabs.svelte';
-  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
 
@@ -28,8 +28,12 @@ npm i svelte-tiler @x0k/svelte-dnd
 
   const dnd = createDnd({
     platform,
+    resolveTarget,
     itemType: itemType<Tile>(),
     plugins: [pointerSensor()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
   });
 
   let layout = $state(
@@ -191,14 +195,18 @@ Example:
     setTilerContext,
     type Tile,
   } from 'svelte-tiler';
-  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
 
   const dnd = createDnd({
     platform,
+    resolveTarget,
     itemType: itemType<Tile>(),
     plugins: [pointerSensor()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
   });
 
   const ctx = new TilerContext({
@@ -217,19 +225,44 @@ The `dnd` option is required: `Tiler`/`TilerContext` do not create one for you. 
 ```svelte
 <script lang="ts">
   import type { Tile } from 'svelte-tiler';
-  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
 
-  let portalEl: HTMLDivElement;
   const dnd = createDnd({
-    platform,
+    platform: { ...platform, prepareGhostClone },
+    resolveTarget,
     itemType: itemType<Tile>(),
-    plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
+    plugins: [pointerSensor(), ghost()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
   });
 </script>
 ```
+
+The ghost plugin requires `prepareGhostClone` on the platform. Ghost clones are appended to the platform's root element (`document.body` by default). Override `rootElement` on the platform object to portal clones elsewhere:
+
+```ts
+import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+
+const dnd = createDnd({
+  platform: {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => portalEl,
+  },
+  resolveTarget,
+  itemType: itemType<Tile>(),
+  plugins: [pointerSensor(), ghost()],
+});
+```
+
+`pointerSensor()` ignores touch pointers and leaves click suppression and
+selection locking disabled unless you pass the corresponding strategies:
+`pointerSensor({ clickSuppression: clickSuppression(), lockSelection: selectionLock(), touch: touchPointer() })`.
 
 Using a custom TilerContext allows you to:
 

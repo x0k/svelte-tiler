@@ -8,11 +8,18 @@
     isDragged,
     isOver,
     itemType,
+    resolveTarget,
   } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import { autoscroll } from '@x0k/svelte-dnd/plugins/autoscroll';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
 
   interface Item {
     id: string;
@@ -23,14 +30,29 @@
 
   const columnIds: ColumnId[] = ['a', 'b'];
 
-  let portalEl: HTMLDivElement;
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
 
   const dnd = createDnd({
-    platform,
+    platform: dndPlatform,
+    resolveTarget,
     itemType: itemType<Item>(),
     plugins: [
-      pointerSensor(),
-      ghost({ portalTo: () => portalEl }),
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
+      }),
+      ghost(),
       autoscroll(),
     ],
   });
@@ -67,8 +89,8 @@
   function createColumnDroppable(column: ColumnId) {
     return createDroppable(dnd, {
       id: `column-${column}`,
-      onDrop({ draggable }) {
-        moveTo(draggable.id, column);
+      onDrop({ data }) {
+        moveTo(data.id, column);
       },
     });
   }

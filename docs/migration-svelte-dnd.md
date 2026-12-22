@@ -34,62 +34,101 @@ const dnd = new DndContext({
 const ctx = new TilerContext({ dnd, definitions });
 ```
 
-After — the sensor is a plugin, and the platform is explicit:
+After — the sensor, clone preparation and targeting are explicit:
 
 ```ts
 import type { Tile } from 'svelte-tiler';
-import { createDnd, itemType } from '@x0k/svelte-dnd';
+import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
 import * as platform from '@x0k/svelte-dnd/platforms/dom';
+import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
 import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
 
+let portalEl: HTMLDivElement | undefined;
+const dndPlatform = {
+  ...platform,
+  prepareGhostClone,
+  rootElement: () => {
+    if (!portalEl) {
+      throw new Error('Portal element is not mounted');
+    }
+    return portalEl;
+  },
+};
+
 const dnd = createDnd({
-  platform,
+  platform: dndPlatform,
+  resolveTarget,
   itemType: itemType<Tile>(),
-  plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
+  plugins: [pointerSensor(), ghost()],
 });
 const ctx = new TilerContext({ dnd, definitions });
 ```
 
-`TilerContextOptions.dnd` now expects the opaque `Dnd<Tile>` returned by
-`createDnd`. A context without `pointerSensor()` will not start drags.
+`TilerContextOptions.dnd` expects the opaque `Dnd` returned by `createDnd`. A
+context without `pointerSensor()` will not start drags.
+
+- `resolveTarget` is a required `createDnd` option. Pass the default
+  `resolveTarget` from `@x0k/svelte-dnd`, or a custom resolver.
+- `ghost()` requires `prepareGhostClone` on the platform.
+- Ghost clones are appended to the platform's `rootElement()` capability
+  (`document.body` in the DOM platform). Override `rootElement` on the
+  platform object to portal them elsewhere, as above.
+
+`createDnd` owns plugin subscriptions: in a Svelte component release it with
+`$effect(() => () => { dnd[Symbol.dispose](); })`, or call
+`dnd[Symbol.dispose]()` from your own cleanup outside a component.
 
 ## Mapping
 
-| Before (`shared/dnd.svelte`)                              | After (`@x0k/svelte-dnd`)                                                                                                  |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `new DndContext({ plugins })`                             | `createDnd({ platform, itemType, plugins })`                                                                               |
-| `new ClonedGhost({ portalTo })`                           | `ghost({ portalTo })` plugin                                                                                               |
-| `new SimpleAutoScroller({ scrollables, zone, maxSpeed })` | `autoscroll({ edgeZone, maxSpeed })` plugin (scrollables are discovered from the pointer position; `maxSpeed` is now px/s) |
-| `class X extends DragSource`                              | `createDraggable(dnd, { id, data, onStart, onMove, onBeforeDrop })`                                                        |
-| `class X extends DropTarget`                              | `createDroppable(dnd, { id, accepts, onEnter, onMove, onLeave, onDrop })`                                                  |
-| `draggable.register`                                      | `{@attach drag(entity)}`                                                                                                   |
-| `draggable.registerHandle`                                | `{@attach dragHandle(entity)}`                                                                                             |
-| `draggable.isDragged` / `droppable.isOver`                | `isDragged(entity)` / `isOver(entity)`                                                                                     |
-| `draggable.element` / `.data`                             | `elementOf(entity)` / `payloadOf(entity)`                                                                                  |
-| `ctx.dnd.targetId`, `ctx.dnd.droppables`                  | `operation(dnd)`, `targetOf(op)`, `targetIdOf(op)`, `droppables(dnd)`                                                      |
-| `TileDragSource` / `TileDropTarget`                       | `createTileDraggable` / `createTileDroppable` from `svelte-tiler`                                                          |
+| Before (`shared/dnd.svelte`)                              | After (`@x0k/svelte-dnd`)                                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `new DndContext({ plugins })`                             | `createDnd({ platform, resolveTarget, itemType, plugins })`                                                               |
+| `new ClonedGhost({ portalTo })`                           | `ghost()` plugin with `platform.prepareGhostClone` and a `platform.rootElement` override                                  |
+| `new SimpleAutoScroller({ scrollables, zone, maxSpeed })` | `autoscroll({ edgeZone, maxSpeed })` plugin (scrollables are discovered from the pointer position; `maxSpeed` is in px/s) |
+| `class X extends DragSource`                              | `createDraggable(dnd, { id, data, onStart, onMove, onBeforeDrop })`                                                       |
+| `class X extends DropTarget`                              | `createDroppable(dnd, { id, accepts, onEnter, onMove, onLeave, onDrop })`                                                 |
+| `draggable.register`                                      | `{@attach drag(entity)}`                                                                                                  |
+| `draggable.registerHandle`                                | `{@attach dragHandle(entity)}`                                                                                            |
+| `draggable.isDragged` / `droppable.isOver`                | `isDragged(entity)` / `isOver(entity)`                                                                                    |
+| `draggable.element` / `.data`                             | `elementOf(entity)` / `payloadOf(entity)`                                                                                 |
+| `ctx.dnd.targetId`, `ctx.dnd.droppables`                  | `operation(dnd)`, `targetOf(op)`, `targetIdOf(op)`, `droppables(dnd)`                                                     |
+| `TileDragSource` / `TileDropTarget`                       | `createTileDraggable` / `createTileDroppable` from `svelte-tiler`                                                         |
 
 Hooks receive a single context object instead of positional arguments:
 `onDrop({ data, draggable, droppable, op })`,
 `onMove({ draggable, op, event })`, and so on. `event` is the native event
 (`PointerEvent` on the DOM platform) when one exists.
 
+## Entity lifecycle
+
+Draggables and droppables are pure descriptors:
+
+- `createDraggable` / `createDroppable` do not register anything; return
+  values do not implement `Symbol.dispose`.
+- `{@attach drag(entity)}` / `{@attach drop(entity)}` own registration.
+  Detaching unregisters the entity. Each node carries at most one live `drag`,
+  `drop`, or `dragHandle` attachment (drag and drop may coexist).
+- Create fresh descriptors where needed and attach them to nodes; only
+  `createDnd` contexts are disposed.
+
 ## Draggable data
 
 Old `DragSource` payloads were snapshotted (`$state.snapshot`) by the context
 at drop time and handed to `onDrop` as a plain, mutable copy. The new engine
-delivers the **live payload as a read-only view** (`DeepReadonly<T>`):
+delivers the **live payload** returned by `data()`, passed by reference and
+typed as the payload itself (not `DeepReadonly<T>` and not cloned):
 
-- If a handler needs a detached, mutable copy (the bundled `tabs` tile does,
-  before inserting the dragged tile into the layout), snapshot it explicitly:
+- If a handler needs a detached, mutable copy, snapshot it explicitly:
   `const tile = $state.snapshot(data)`.
 - `accepts` predicates narrow with `payloadOf(draggable)` instead of
   `draggable.data`.
-- `data` is a lazy provider: `data: () => item` is read at drop time (and by
-  `payloadOf`), so closures always see the current item. Cache the value
-  yourself if a drag must keep carrying the payload it started with — the
-  demo app's explorer nodes do this and reset the cache in `onBeforeDrop`.
+- `data` is a lazy provider read at drop time (and by `payloadOf`), so
+  closures see the current item. Cache the value yourself if a drag must keep
+  the payload it started with.
+- There is no flush between `onBeforeDrop` and `onDrop`. Handlers that depend
+  on geometry or layout after removing the dragged child in `onBeforeDrop` must
+  snapshot or recompute it from the operation.
 
 ## Tile drag sources and drop targets
 
@@ -111,19 +150,42 @@ const draggable = createTileDraggable(ctx, {
 // ctx.getTileDragSourceInfo(draggable)
 ```
 
+The returned entities are ordinary `@x0k/svelte-dnd` descriptors: attach
+them with `drag` / `drop`. If the same component can be mounted more than once
+for one tile, scope entity ids to the component instance to avoid
+registrations replacing each other.
+
 ## Sensor behavior differences
 
-- Activation threshold is 4px by default, as before (`pointerSensor({ threshold })`).
-- Drags no longer start from interactive elements (`button`, `input`,
+- Drags do not start from nested interactive elements (`button`, `input`,
   `textarea`, `select`, `a[href]`, `[contenteditable]`, …) unless the
-  draggable has handles — previously only `button` was excluded. Pass
-  `pointerSensor({ interactive: [...] })` to customize, or attach
-  `dragHandle` to restrict activation to a grip element.
-- Clicks following a completed drag are suppressed by the sensor.
-- Escape and `contextmenu` cancel the drag, as before.
+  draggable has handles. Attach `dragHandle` to restrict activation to a grip
+  element.
+- Click suppression, touch dragging and selection locking are opt-in
+  strategies. Pass them to keep the old sensor behavior:
+
+```ts
+import {
+  clickSuppression,
+  pointerSensor,
+  selectionLock,
+  touchPointer,
+} from '@x0k/svelte-dnd/plugins/pointer-sensor';
+
+pointerSensor({
+  clickSuppression: clickSuppression(),
+  lockSelection: selectionLock(),
+  touch: touchPointer(),
+});
+```
+
+- Attach `drag` / `drop` / `dragHandle` to HTML elements, not SVG nodes. Pointer
+  targets inside SVG map to the nearest HTML ancestor, so wrap an SVG icon in an
+  HTML element and attach the handle there.
 
 ## Disposal
 
 Contexts created with `createDnd` own their plugin subscriptions; release
-them with `dnd[Symbol.dispose]()` when the owner goes away. (The `split`
-tile's private resizer context is managed by the tile itself.)
+them with `dnd[Symbol.dispose]()` when the owner goes away. Entities have no
+disposal lifecycle — detaching `drag` / `drop` / `dragHandle` unregisters
+them.

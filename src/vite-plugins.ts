@@ -16,6 +16,7 @@ import { parse, print } from 'svelte/compiler';
 import { format } from 'oxfmt';
 
 import { transformTileImports } from './transform-tile-imports.ts';
+import { removeTilesNamespace } from './transform-example-source.ts';
 
 const shiki = createHighlighterCoreSync({
   themes: [monokai],
@@ -150,9 +151,7 @@ export function markedImport(): Plugin {
 }
 
 function fixImportsAndStyles(code: string): string {
-  return code
-    .replace(/\n[ \t]*import \* as tiles from '\.\/tiles\.js';\n/, '\n')
-    .replace(/\.\.\.tiles,\s*/, '')
+  return removeTilesNamespace(code)
     .replaceAll('#lib', 'svelte-tiler')
     .replaceAll('/index.js', '')
     .replaceAll('.js', '')

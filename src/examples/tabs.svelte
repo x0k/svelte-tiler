@@ -1,9 +1,15 @@
 <script lang="ts">
   import { fromConstant } from '#lib/shared/registry.js';
-  import { createDnd, itemType } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
   import { Tiler, type Tile, type Tiles } from '#lib/index.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Tabs from '#lib/tiles/tabs.svelte';
@@ -23,11 +29,29 @@
     })
   );
 
-  let portalEl: HTMLDivElement;
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
   const dnd = createDnd({
-    platform,
+    platform: dndPlatform,
+    resolveTarget,
     itemType: itemType<Tile>(),
-    plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
+    plugins: [
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
+      }),
+      ghost(),
+    ],
   });
   $effect(() => () => {
     dnd[Symbol.dispose]();

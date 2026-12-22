@@ -4,10 +4,21 @@
 
   import type { Constraint } from '#lib/shared/constraints.js';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
-  import { createDnd, dragHandle, itemType } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import {
+    createDnd,
+    dragHandle,
+    itemType,
+    resolveTarget,
+  } from '@x0k/svelte-dnd';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
   import {
     Panel,
     setTilerContext,
@@ -85,11 +96,29 @@
     })
   );
 
-  let portalEl: HTMLDivElement;
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
   const dnd = createDnd({
-    platform,
+    platform: dndPlatform,
+    resolveTarget,
     itemType: itemType<Tile>(),
-    plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
+    plugins: [
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
+      }),
+      ghost(),
+    ],
   });
   $effect(() => () => {
     dnd[Symbol.dispose]();
@@ -134,18 +163,19 @@
 {/snippet}
 
 {#snippet gripperIcon(d: TileDraggable)}
-  <svg
-    {@attach dragHandle(d)}
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 16 16"
-  >
-    <path
-      fill="currentColor"
-      d="M7 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m3-1a1 1 0 1 0 0 2a1 1 0 0 0 0-2M6 7a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-4 4a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2"
-    />
-  </svg>
+  <div {@attach dragHandle(d)} style="display: flex">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+    >
+      <path
+        fill="currentColor"
+        d="M7 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m3-1a1 1 0 1 0 0 2a1 1 0 0 0 0-2M6 7a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-4 4a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2"
+      />
+    </svg>
+  </div>
 {/snippet}
 
 {#snippet editorHeader(

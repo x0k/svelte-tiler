@@ -9,10 +9,21 @@
 
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import type { Constraint } from '#lib/shared/constraints.js';
-  import { createDnd, createDraggable, itemType } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import {
+    createDnd,
+    createDraggable,
+    itemType,
+    resolveTarget,
+  } from '@x0k/svelte-dnd';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
   import {
     setTilerContext,
     Panel,
@@ -68,11 +79,29 @@
     }
   ) as Record<string, () => Promise<string>>;
 
-  let portalEl: HTMLDivElement;
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
   const dnd = createDnd({
-    platform,
+    platform: dndPlatform,
+    resolveTarget,
     itemType: itemType<Tile>(),
-    plugins: [pointerSensor(), ghost({ portalTo: () => portalEl })],
+    plugins: [
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
+      }),
+      ghost(),
+    ],
   });
   $effect(() => () => {
     dnd[Symbol.dispose]();
@@ -211,7 +240,7 @@
 
   function createTreeNodeDraggable(node: TreeNode): TileDraggable {
     let cached: Tile | undefined;
-    return createDraggable<Tile>(ctx.dnd, {
+    return createDraggable(ctx.dnd, {
       id: node.id,
       data: () =>
         (cached ??= createTabs({

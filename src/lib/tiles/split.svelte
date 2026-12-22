@@ -3,6 +3,8 @@
 
   import type { Draggable } from '@x0k/svelte-dnd';
 
+  import type { TilePlatform } from '#lib/dnd.js';
+
   import type { Registry } from '#lib/shared/registry.js';
   import { normalize, type Constraint } from '#lib/shared/constraints.js';
   import type { Direction } from '#lib/shared/spatial.js';
@@ -74,7 +76,10 @@
   type SplitContext<R extends string = string> = {
     resizer?: Registry<
       R,
-      Snippet<[Draggable, Tiles['split'], number]> | undefined
+      | Snippet<
+          [Draggable<unknown, unknown, TilePlatform>, Tiles['split'], number]
+        >
+      | undefined
     >;
   };
 
@@ -234,14 +239,30 @@
     drag,
     elementOf,
     isDragged,
+    resolveTarget,
   } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 
   let { tile = $bindable(), child }: TileProps<'split'> = $props();
 
   const splitCtx = getContext<SplitContext | undefined>(SPLIT_CONTEXT_KEY);
-  const dndCtx = createDnd({ platform, plugins: [pointerSensor()] });
+  const dndCtx = createDnd({
+    platform,
+    resolveTarget,
+    plugins: [
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
+      }),
+    ],
+  });
   $effect(() => () => {
     dndCtx[Symbol.dispose]();
   });
@@ -354,14 +375,12 @@
     }
   }
 
-  const resizerDraggables = new Map<
-    number,
-    ReturnType<typeof createResizerDraggable>
-  >();
-
-  function createResizerDraggable(index: number) {
-    const draggable = createDraggable(dndCtx, {
-      id: `${tile.id}:resizer:${index}`,
+  function createResizerDraggable(
+    childId: string,
+    index: number
+  ): Draggable<unknown, unknown, TilePlatform> {
+    return createDraggable(dndCtx, {
+      id: `${tile.id}:resizer:${childId}`,
       onStart({ draggable }) {
         resizerEl = elementOf(draggable)!;
         initNextLayout();
@@ -401,19 +420,7 @@
         }
       },
     });
-    resizerDraggables.set(index, draggable);
-    return draggable;
   }
-
-  $effect(() => {
-    const count = tile.children.length;
-    for (const [index, draggable] of resizerDraggables) {
-      if (index >= count) {
-        draggable[Symbol.dispose]();
-        resizerDraggables.delete(index);
-      }
-    }
-  });
 
   let indexes = $derived(tile.weights.map((_, i) => i));
   // TODO: Implement the ability to collapse/expand
@@ -581,7 +588,6 @@
   data-dir={tile.direction}
 >
   {#each tile.children as t, i (t.id)}
-    {@const draggable = createResizerDraggable(i)}
     <Provider
       setContext={() =>
         setContext(
@@ -591,6 +597,7 @@
     >
       <div data-split-item style="--grow: {tile.weights[i]}">
         {#if i > 0}
+          {@const draggable = createResizerDraggable(t.id, i)}
           <div
             data-split-resizer
             {@attach drag(draggable)}

@@ -92,7 +92,7 @@
     headers?: Registry<
       H,
       | Snippet<
-          [HTMLAttributes<HTMLElement>, Tiles['tabs'], number, Draggable<Tile>]
+          [HTMLAttributes<HTMLElement>, Tiles['tabs'], number, TileDraggable]
         >
       | undefined
     >;
@@ -161,9 +161,6 @@
     isDragged,
     isOver,
     payloadOf,
-    type DeepReadonly,
-    type DragOperation,
-    type Droppable,
   } from '@x0k/svelte-dnd';
 
   import { getTilerContext } from '#lib/context.js';
@@ -173,6 +170,8 @@
     createTileDroppable,
     type TileDraggable,
     type TileDroppable,
+    type TileOperation,
+    type TilePlatform,
   } from '#lib/dnd.js';
 
   let { tile = $bindable(), parent, child }: TileProps<'tabs'> = $props();
@@ -183,8 +182,8 @@
   const ownTile = untrack(() => tile);
   const ownParent = untrack(() => parent);
 
-  // Scope entity ids to this component instance so a tile moved elsewhere can
-  // mount fresh entities before this instance's cleanup disposes the old ones.
+  // Scope entity ids to this component instance so multiple mounted views of
+  // the same tile don't replace each other's registrations.
   const instanceId = crypto.randomUUID();
   const contentDroppableId = `tabs:${instanceId}:content`;
   const spacerDroppableId = `tabs:${instanceId}:spacer`;
@@ -192,11 +191,6 @@
     `tabs:${instanceId}:tab:${childId}`;
   const tabDraggableId = (childId: string) =>
     `tabs:${instanceId}:draggable:${childId}`;
-
-  const tabEntities = new Map<
-    string,
-    { draggable: TileDraggable; droppable: TileDroppable }
-  >();
 
   const ctx = getTilerContext();
   const tabsCtx = getContext<TabsContext | undefined>(TABS_CONTEXT_KEY);
@@ -217,8 +211,8 @@
   );
 
   function acceptsTabs(
-    draggable: Draggable<Tile>
-  ): draggable is Draggable<Tiles['tabs'], Tile> {
+    draggable: TileDraggable
+  ): draggable is Draggable<Tiles['tabs'], Tile, TilePlatform> {
     const data = payloadOf(draggable);
     return (
       data?.type === 'tabs' &&
@@ -231,12 +225,8 @@
     );
   }
 
-  function snapshotTabs(
-    data: DeepReadonly<Tiles['tabs']> | undefined
-  ): Tiles['tabs'] | undefined {
-    return data === undefined
-      ? undefined
-      : ($state.snapshot(data) as unknown as Tiles['tabs']);
+  function snapshotTabs(data: Tiles['tabs']): Tiles['tabs'] {
+    return $state.snapshot(data) as unknown as Tiles['tabs'];
   }
 
   class SegmentedState {
@@ -269,30 +259,17 @@
   // for the whole lifetime of this component.
   $effect(() => {
     const validDroppables = new Set([contentDroppableId]);
-    const validChildren = new Set<string>();
     for (const c of ownTile.children) {
       validDroppables.add(tabDroppableId(c.id));
-      validChildren.add(c.id);
     }
     for (const key of segmentedStates.keys()) {
       if (!validDroppables.has(key)) {
         segmentedStates.delete(key);
       }
     }
-    for (const [childId, entities] of tabEntities) {
-      if (!validChildren.has(childId)) {
-        entities.draggable[Symbol.dispose]();
-        entities.droppable[Symbol.dispose]();
-        tabEntities.delete(childId);
-      }
-    }
   });
 
-  function partsAt(
-    droppable: Droppable<Tile>,
-    op: DragOperation<Tile>,
-    ratio: number
-  ) {
+  function partsAt(droppable: TileDroppable, op: TileOperation, ratio: number) {
     const el = elementOf(droppable);
     if (!el) {
       return undefined;
@@ -303,8 +280,8 @@
 
   function updateSegmentedState(
     state: SegmentedState,
-    droppable: Droppable<Tile>,
-    op: DragOperation<Tile>,
+    droppable: TileDroppable,
+    op: TileOperation,
     ratio: number
   ) {
     const parts = partsAt(droppable, op, ratio);
@@ -320,19 +297,16 @@
       accepts: acceptsTabs,
       getTargetTileId: () => ownTile.id,
       onDrop({ data }) {
-        const tabs = snapshotTabs(data);
-        if (tabs) {
-          ctx.insertInto<'tabs'>(ownTile, ownTile.children.length, tabs);
-        }
+        ctx.insertInto<'tabs'>(
+          ownTile,
+          ownTile.children.length,
+          snapshotTabs(data)
+        );
       },
     });
   }
 
-  function createSegmentedTabDroppable(
-    childId: string,
-    index: number,
-    draggable: TileDraggable
-  ) {
+  function createSegmentedTabDroppable(childId: string, index: number) {
     const id = tabDroppableId(childId);
     const state = segmentedState(id);
     const ratio = ownTile.headersDirection === 'none' ? 0 : 0.5;
@@ -347,9 +321,6 @@
         updateSegmentedState(state, droppable, op, ratio),
       onDrop({ data, draggable, droppable, op }) {
         const tabs = snapshotTabs(data);
-        if (!tabs) {
-          return;
-        }
         // `onLeave` clears `state` before the drop is delivered, and the DOM
         // still has the pre-`onBeforeDrop` layout because the library does not
         // flush updates between the hooks.
@@ -369,7 +340,6 @@
         ctx.insertInto<'tabs'>(ownTile, i, tabs);
       },
     });
-    tabEntities.set(childId, { draggable, droppable });
     return { droppable, state };
   }
 
@@ -397,10 +367,15 @@
         updateSegmentedState(state, droppable, op, edgeRatio),
       onDrop({ data, draggable, droppable, op }) {
         const tabs = snapshotTabs(data);
-        if (!tabs) {
+        const parts =
+          partsAt(droppable, op, edgeRatio) ??
+          (state.hpart !== undefined && state.vpart !== undefined
+            ? { hpart: state.hpart, vpart: state.vpart }
+            : undefined);
+        if (!parts) {
           return;
         }
-        const { hpart, vpart } = partsAt(droppable, op, edgeRatio) ?? {};
+        const { hpart, vpart } = parts;
         const isCenter = hpart === 'center' && vpart === 'center';
         const draggedId = tabs.children[0].id;
         if (isCenter) {
@@ -443,20 +418,6 @@
 
   const droppableSpacer = $derived(createSimpleTabsDroppable());
   const contentTarget = $derived(createSegmentedContentDroppable());
-
-  $effect(() => {
-    const spacer = droppableSpacer;
-    const content = contentTarget.droppable;
-    return () => {
-      spacer[Symbol.dispose]();
-      content[Symbol.dispose]();
-      for (const entities of tabEntities.values()) {
-        entities.draggable[Symbol.dispose]();
-        entities.droppable[Symbol.dispose]();
-      }
-      tabEntities.clear();
-    };
-  });
 </script>
 
 {#snippet defaultTabHeader(
@@ -485,7 +446,7 @@
             childIndex: i,
             data: () => payload,
           })}
-          {@const tabTarget = createSegmentedTabDroppable(t.id, i, draggable)}
+          {@const tabTarget = createSegmentedTabDroppable(t.id, i)}
           {@const props = {
             [DROPPABLE_ATTACHMENT_KEY]: drop(tabTarget.droppable),
             [DRAGGABLE_ATTACHMENT_KEY]: drag(draggable),
