@@ -5,11 +5,22 @@
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     %sveltekit.head%
-    <script
-      data-goatcounter="https://svelte-tiler.counter.x0k.dev/count"
-      async
-      src="//svelte-tiler.counter.x0k.dev/count.js"
-    ></script>
+    <script>
+      // Load analytics after the page has finished loading so an unreachable
+      // analytics host cannot delay the window load event.
+      window.addEventListener(
+        'load',
+        () => {
+          const script = document.createElement('script');
+          script.async = true;
+          script.dataset.goatcounter =
+            'https://svelte-tiler.counter.x0k.dev/count';
+          script.src = '//svelte-tiler.counter.x0k.dev/count.js';
+          document.head.appendChild(script);
+        },
+        { once: true }
+      );
+    </script>
   </head>
 
   <body data-sveltekit-preload-data="hover">

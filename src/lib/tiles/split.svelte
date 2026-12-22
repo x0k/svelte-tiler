@@ -593,7 +593,8 @@
         setContext(
           SPLIT_ITEM_API_CONTEXT_KEY,
           createApi(() => i)
-        )}
+        )
+      }
     >
       <div data-split-item style="--grow: {tile.weights[i]}">
         {#if i > 0}
