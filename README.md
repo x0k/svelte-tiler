@@ -3,25 +3,38 @@
 A small, unstyled library for building tiling user interfaces.
 
 ```sh
-npm i svelte-tiler
+npm i svelte-tiler @x0k/svelte-dnd
 ```
 
 **Features**:
 
 - Serializable state
 - Type-safe model extension
-- No external dependencies
+- Drag & drop powered by [`@x0k/svelte-dnd`](https://github.com/x0k/svelte-dnd)
 
 ## Usage
 
 ```svelte
 <script>
   import { fromConstant } from 'svelte-tiler/shared/registry';
-  import { Tiler, type Tiles } from 'svelte-tiler';
+  import { Tiler, type Tile, type Tiles } from 'svelte-tiler';
   import * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
   import * as Tabs from 'svelte-tiler/tiles/tabs.svelte';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
+
+  const dnd = createDnd({
+    platform,
+    resolveTarget,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 
   let layout = $state(
     Tabs.create({
@@ -34,7 +47,7 @@ npm i svelte-tiler
   );
 </script>
 
-<Tiler bind:layout definitions={{ leaf: Leaf, tabs: Tabs }} />
+<Tiler bind:layout definitions={{ leaf: Leaf, tabs: Tabs }} {dnd} />
 
 {#snippet leaf(tile: Tiles['leaf'])}
   {tile.name}
@@ -176,12 +189,29 @@ Example:
 
 ```svelte
 <script lang="ts">
-  import { Panel, TilerContext, setTilerContext } from 'svelte-tiler';
+  import {
+    Panel,
+    TilerContext,
+    setTilerContext,
+    type Tile,
+  } from 'svelte-tiler';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+
+  const dnd = createDnd({
+    platform,
+    resolveTarget,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
 
   const ctx = new TilerContext({
-    definitions: {
-      /* your tiles */
-    },
+    dnd,
+    definitions: {/* your tiles */},
   });
 
   setTilerContext(ctx);
@@ -189,6 +219,50 @@ Example:
 
 <Panel bind:layout />
 ```
+
+The `dnd` option is required: `Tiler`/`TilerContext` do not create one for you. Add plugins such as the cloned-element ghost when creating it:
+
+```svelte
+<script lang="ts">
+  import type { Tile } from 'svelte-tiler';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+
+  const dnd = createDnd({
+    platform: { ...platform, prepareGhostClone },
+    resolveTarget,
+    itemType: itemType<Tile>(),
+    plugins: [pointerSensor(), ghost()],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
+  });
+</script>
+```
+
+The ghost plugin requires `prepareGhostClone` on the platform. Ghost clones are appended to the platform's root element (`document.body` by default). Override `rootElement` on the platform object to portal clones elsewhere:
+
+```ts
+import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+
+const dnd = createDnd({
+  platform: {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => portalEl,
+  },
+  resolveTarget,
+  itemType: itemType<Tile>(),
+  plugins: [pointerSensor(), ghost()],
+});
+```
+
+`pointerSensor()` ignores touch pointers and leaves click suppression and
+selection locking disabled unless you pass the corresponding strategies:
+`pointerSensor({ clickSuppression: clickSuppression(), lockSelection: selectionLock(), touch: touchPointer() })`.
 
 Using a custom TilerContext allows you to:
 

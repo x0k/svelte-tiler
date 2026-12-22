@@ -1,10 +1,20 @@
 <script lang="ts">
-  import { fromConstant } from '$lib/shared/registry.js';
-  import { ClonedGhost, DndContext } from '$lib/shared/dnd.svelte.js';
-  import { Tiler, type Tiles } from '$lib/index.js';
-  import * as Leaf from '$lib/tiles/leaf.svelte';
-  import * as Split from '$lib/tiles/split.svelte';
-  import * as Tabs from '$lib/tiles/tabs.svelte';
+  import { fromConstant } from '#lib/shared/registry.js';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { Tiler, type Tile, type Tiles } from '#lib/index.js';
+  import * as Leaf from '#lib/tiles/leaf.svelte';
+  import * as Tabs from '#lib/tiles/tabs.svelte';
+
+  import * as tiles from './tiles.js';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
   // Override app context
@@ -19,24 +29,37 @@
     })
   );
 
-  let portalEl: HTMLDivElement;
-  const dnd = new DndContext({
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
+  const dnd = createDnd({
+    platform: dndPlatform,
+    resolveTarget,
+    itemType: itemType<Tile>(),
     plugins: [
-      new ClonedGhost({
-        get portalTo() {
-          return portalEl;
-        },
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
       }),
+      ghost(),
     ],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
   });
 </script>
 
 <div class="tabs" bind:this={portalEl}>
-  <Tiler
-    bind:layout
-    definitions={{ leaf: Leaf, split: Split, tabs: Tabs }}
-    {dnd}
-  />
+  <Tiler bind:layout definitions={{ ...tiles, leaf: Leaf, tabs: Tabs }} {dnd} />
 </div>
 
 {#snippet leaf(tile: Tiles['leaf'])}

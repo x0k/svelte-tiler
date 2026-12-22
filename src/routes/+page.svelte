@@ -7,24 +7,34 @@
   import CodiconLinkExternal from '~icons/codicon/link-external';
   import CodiconCopy from '~icons/codicon/copy';
 
-  import { fromConstant, fromRecord } from '$lib/shared/registry.js';
-  import type { Constraint } from '$lib/shared/constraints.js';
+  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
+  import type { Constraint } from '#lib/shared/constraints.js';
   import {
-    ClonedGhost,
-    DndContext,
-    DragSource,
-    type StopEvent,
-  } from '$lib/shared/dnd.svelte.js';
+    createDnd,
+    createDraggable,
+    itemType,
+    resolveTarget,
+  } from '@x0k/svelte-dnd';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
   import {
     setTilerContext,
     Panel,
     TilerContext,
     type Tiles,
     type Tile,
-  } from '$lib/index.js';
-  import * as Split from '$lib/tiles/split.svelte';
-  import * as Leaf from '$lib/tiles/leaf.svelte';
-  import * as Tabs from '$lib/tiles/tabs.svelte';
+    type TileDraggable,
+  } from '#lib/index.js';
+  import * as Split from '#lib/tiles/split.svelte';
+  import * as Leaf from '#lib/tiles/leaf.svelte';
+  import * as Tabs from '#lib/tiles/tabs.svelte';
 
   import {
     buildTree,
@@ -69,15 +79,32 @@
     }
   ) as Record<string, () => Promise<string>>;
 
-  let portalEl: HTMLDivElement;
-  const dnd = new DndContext({
+  let portalEl: HTMLDivElement | undefined;
+  const dndPlatform = {
+    ...platform,
+    prepareGhostClone,
+    rootElement: () => {
+      if (!portalEl) {
+        throw new Error('Portal element is not mounted');
+      }
+      return portalEl;
+    },
+  };
+  const dnd = createDnd({
+    platform: dndPlatform,
+    resolveTarget,
+    itemType: itemType<Tile>(),
     plugins: [
-      new ClonedGhost({
-        get portalTo() {
-          return portalEl;
-        },
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
       }),
+      ghost(),
     ],
+  });
+  $effect(() => () => {
+    dnd[Symbol.dispose]();
   });
 
   const ctx = new TilerContext({
@@ -204,20 +231,6 @@
     })
   );
 
-  class DraggableTreeNode extends DragSource<Tile> {
-    #lastData: Tile | undefined;
-
-    get data() {
-      return (this.#lastData ??= this.options.data);
-    }
-
-    onStop(e: StopEvent): void {
-      if (e.reason === 'drop') {
-        this.#lastData = undefined;
-      }
-    }
-  }
-
   function tabsFromTreeNode(node: TreeNode): Array<[string, Tile]> {
     if (node.type === 'file') {
       return [[node.name, createFileLeaf(node.path)]];
@@ -225,16 +238,20 @@
     return node.children.flatMap(tabsFromTreeNode);
   }
 
-  function createDraggable(node: TreeNode) {
-    return new DraggableTreeNode(ctx.dnd, {
-      get data() {
-        return createTabs({
+  function createTreeNodeDraggable(node: TreeNode): TileDraggable {
+    let cached: Tile | undefined;
+    return createDraggable(ctx.dnd, {
+      id: node.id,
+      data: () =>
+        (cached ??= createTabs({
           headersDirection: 'row',
           tabHeader: 'tabHeader',
           actions: 'actions',
           empty: 'empty',
           tabs: tabsFromTreeNode(node),
-        });
+        })),
+      onBeforeDrop: () => {
+        cached = undefined;
       },
     });
   }
@@ -281,7 +298,7 @@
   tile: Tiles['tabs'],
   i: number
 )}
-  {@const itemCtx = Split.getItemContext()}
+  {const itemCtx = Split.getItemContext()}
   <div
     {...props}
     onclick={() => {
@@ -321,7 +338,9 @@
 {/snippet}
 
 {#snippet actions(tile: Tiles['tabs'])}
-  {@const selected: Tile | undefined = tile.children[tile.selectedTab]}
+  {const selected = $derived(
+    tile.children[tile.selectedTab] as Tile | undefined
+  )}
   {#if selected && isExamplePath(selected.id)}
     <button
       class="button"
@@ -369,7 +388,7 @@
 {/snippet}
 
 {#snippet leaf(tile: Tiles['leaf'], _: number, p: Tile | undefined)}
-  {@const handleClick = () => {
+  {const handleClick = () => {
     if (p?.type === 'tabs') {
       activeTabsId = p.id;
     }
@@ -377,7 +396,11 @@
   {#if tile.name === 'sidebar'}
     <Sidebar>
       {#each tree as node (node.id)}
-        <ExplorerNode {node} {createDraggable} {onFileClick} />
+        <ExplorerNode
+          {node}
+          createDraggable={createTreeNodeDraggable}
+          {onFileClick}
+        />
       {/each}
     </Sidebar>
   {:else if tile.name.startsWith('example:')}
@@ -388,9 +411,8 @@
       onclick={handleClick}
       tabindex="0"
     >
-      {#await examples[tile.name.slice(8)]() then Example}
-        <Example />
-      {/await}
+      {const Example = $derived(await examples[tile.name.slice(8)]())}
+      <Example />
     </div>
   {:else}
     <div
@@ -400,9 +422,7 @@
       onclick={handleClick}
       tabindex="0"
     >
-      {#await files[tile.name]() then content}
-        {@html content}
-      {/await}
+      {@html await files[tile.name]()}
     </div>
   {/if}
 {/snippet}

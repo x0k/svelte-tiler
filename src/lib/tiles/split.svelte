@@ -1,25 +1,25 @@
 <script lang="ts" module>
   import { getContext, setContext, tick, type Snippet } from 'svelte';
 
-  import type { Registry } from '$lib/shared/registry.js';
-  import {
-    DndContext,
-    DragSource,
-    type Draggable,
-  } from '$lib/shared/dnd.svelte.js';
-  import { normalize, type Constraint } from '$lib/shared/constraints.js';
-  import type { Direction } from '$lib/shared/spatial.js';
-  import { almostEqual } from '$lib/shared/math.js';
+  import type { Draggable } from '@x0k/svelte-dnd';
+
+  import type { TilePlatform } from '#lib/dnd.js';
+
+  import type { Registry } from '#lib/shared/registry.js';
+  import { normalize, type Constraint } from '#lib/shared/constraints.js';
+  import type { Direction } from '#lib/shared/spatial.js';
+  import { almostEqual } from '#lib/shared/math.js';
   import {
     insertWithDeduplication,
     type Tile,
     type TileInsertData,
     type TileProps,
     type Tiles,
-  } from '$lib/model.js';
-  import type { TilerContext } from '$lib/context.js';
-  import { TileDropTarget } from '$lib/dnd.js';
-  import Provider from '$lib/provider.svelte';
+  } from '#lib/model.js';
+  import { targetOf } from '@x0k/svelte-dnd';
+
+  import type { TilerContext } from '#lib/context.js';
+  import Provider from '#lib/provider.svelte';
 
   declare module '../model.js' {
     interface TileRegistry {
@@ -76,7 +76,10 @@
   type SplitContext<R extends string = string> = {
     resizer?: Registry<
       R,
-      Snippet<[DragSource, Tiles['split'], number]> | undefined
+      | Snippet<
+          [Draggable<unknown, unknown, TilePlatform>, Tiles['split'], number]
+        >
+      | undefined
     >;
   };
 
@@ -99,12 +102,15 @@
     i: number
   ) {
     if (tile.children.length === 2) {
-      const droppable =
-        ctx.dnd.targetId && ctx.dnd.droppables.get(ctx.dnd.targetId);
+      const op = ctx.getDropOperation();
+      const droppable = op ? targetOf(op) : undefined;
+      const targetInfo = droppable
+        ? ctx.getTileDropTargetInfo(droppable)
+        : undefined;
       if (
+        !op ||
         !droppable ||
-        (droppable instanceof TileDropTarget &&
-          tile.id !== droppable.getTargetTileId())
+        (targetInfo && tile.id !== targetInfo.getTargetTileId(op))
       ) {
         tick().then(() => {
           ctx.replace(tile, tile.children[1 - i]);
@@ -226,10 +232,40 @@
 </script>
 
 <script lang="ts">
+  import {
+    createDnd,
+    createDraggable,
+    currentPointOf,
+    drag,
+    elementOf,
+    isDragged,
+    resolveTarget,
+  } from '@x0k/svelte-dnd';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import {
+    clickSuppression,
+    pointerSensor,
+    selectionLock,
+    touchPointer,
+  } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+
   let { tile = $bindable(), child }: TileProps<'split'> = $props();
 
   const splitCtx = getContext<SplitContext | undefined>(SPLIT_CONTEXT_KEY);
-  const dndCtx = new DndContext();
+  const dndCtx = createDnd({
+    platform,
+    resolveTarget,
+    plugins: [
+      pointerSensor({
+        clickSuppression: clickSuppression(),
+        lockSelection: selectionLock(),
+        touch: touchPointer(),
+      }),
+    ],
+  });
+  $effect(() => () => {
+    dndCtx[Symbol.dispose]();
+  });
 
   const resizerSnippet = $derived(
     (tile.resizer !== undefined && splitCtx?.resizer?.get(tile.resizer)) ||
@@ -321,67 +357,69 @@
     }
   }
 
-  class DraggableResizer extends DragSource {
-    #index = 0;
-
-    constructor(ctx: DndContext, index: number) {
-      super(ctx);
-      this.#index = index;
-    }
-
-    onStart(_: PointerEvent, d: Draggable): void {
-      resizerEl = d.element;
-      initNextLayout();
-      snapshottedWeight = totalWeight;
-    }
-
-    onMove(e: PointerEvent) {
-      const currentPos = isRow ? e.pageX : e.pageY;
-      const rect = resizerEl.getBoundingClientRect();
-      const lastPos = isRow
-        ? rect.x + rect.width / 2
-        : rect.y + rect.height / 2;
-      posDiff = currentPos - lastPos;
-      if (almostEqual(posDiff, 0)) {
-        return;
+  function adjustBy(
+    index: number,
+    adjust: (weight: number, index: number) => void,
+    layout = tile.weights
+  ) {
+    if (posDiff < 0) {
+      let j = index - 1;
+      while (j >= 0 && remaining > 0) {
+        adjust(layout[j], j--);
       }
-
-      const deltaWeight = Math.abs((posDiff * snapshottedWeight) / totalSizePx);
-      if (deltaWeight > 0) {
-        remaining = deltaWeight;
-        this.adjustBy(shrink);
-        remaining = deltaWeight - remaining;
-        if (remaining > 0) {
-          posDiff *= -1;
-          this.adjustBy(expand);
-        }
-        if (remaining < 0) {
-          posDiff *= -1;
-          remaining = Math.abs(snapshottedWeight - sumOf(nextLayout));
-          this.adjustBy(shrink, nextLayout);
-        }
-        if (almostEqual(snapshottedWeight, sumOf(nextLayout))) {
-          applyNextLayout();
-        }
+    } else {
+      let j = index;
+      while (j < len && remaining > 0) {
+        adjust(layout[j], j++);
       }
     }
+  }
 
-    private adjustBy(
-      adjust: (weight: number, index: number) => void,
-      layout = tile.weights
-    ) {
-      if (posDiff < 0) {
-        let j = this.#index - 1;
-        while (j >= 0 && remaining > 0) {
-          adjust(layout[j], j--);
+  function createResizerDraggable(
+    childId: string,
+    index: number
+  ): Draggable<unknown, unknown, TilePlatform> {
+    return createDraggable(dndCtx, {
+      id: `${tile.id}:resizer:${childId}`,
+      onStart({ draggable }) {
+        resizerEl = elementOf(draggable)!;
+        initNextLayout();
+        snapshottedWeight = totalWeight;
+      },
+      onMove({ op }) {
+        const point = currentPointOf(op);
+        const currentPos = isRow ? point.x : point.y;
+        const rect = resizerEl.getBoundingClientRect();
+        const lastPos = isRow
+          ? rect.x + rect.width / 2
+          : rect.y + rect.height / 2;
+        posDiff = currentPos - lastPos;
+        if (almostEqual(posDiff, 0)) {
+          return;
         }
-      } else {
-        let j = this.#index;
-        while (j < len && remaining > 0) {
-          adjust(layout[j], j++);
+
+        const deltaWeight = Math.abs(
+          (posDiff * snapshottedWeight) / totalSizePx
+        );
+        if (deltaWeight > 0) {
+          remaining = deltaWeight;
+          adjustBy(index, shrink);
+          remaining = deltaWeight - remaining;
+          if (remaining > 0) {
+            posDiff *= -1;
+            adjustBy(index, expand);
+          }
+          if (remaining < 0) {
+            posDiff *= -1;
+            remaining = Math.abs(snapshottedWeight - sumOf(nextLayout));
+            adjustBy(index, shrink, nextLayout);
+          }
+          if (almostEqual(snapshottedWeight, sumOf(nextLayout))) {
+            applyNextLayout();
+          }
         }
-      }
-    }
+      },
+    });
   }
 
   let indexes = $derived(tile.weights.map((_, i) => i));
@@ -550,7 +588,6 @@
   data-dir={tile.direction}
 >
   {#each tile.children as t, i (t.id)}
-    {@const draggable = new DraggableResizer(dndCtx, i)}
     <Provider
       setContext={() =>
         setContext(
@@ -560,10 +597,11 @@
     >
       <div data-split-item style="--grow: {tile.weights[i]}">
         {#if i > 0}
+          {const draggable = $derived(createResizerDraggable(t.id, i))}
           <div
             data-split-resizer
-            {@attach draggable.register}
-            data-dragged={draggable.isDragged}
+            {@attach drag(draggable)}
+            data-dragged={isDragged(draggable)}
           >
             {@render resizerSnippet?.(draggable, tile, i)}
           </div>

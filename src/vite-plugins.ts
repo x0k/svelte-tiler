@@ -13,13 +13,10 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { marked } from 'marked';
 import markedAlert from 'marked-alert';
 import { parse, print } from 'svelte/compiler';
-import { format } from 'prettier';
+import { format } from 'oxfmt';
 
 import { transformTileImports } from './transform-tile-imports.ts';
-
-const prettierConfig = readFile(path.join(__dirname, '..', '.prettierrc')).then(
-  (f) => JSON.parse(f.toString())
-);
+import { removeTilesNamespace } from './transform-example-source.ts';
 
 const shiki = createHighlighterCoreSync({
   themes: [monokai],
@@ -154,8 +151,8 @@ export function markedImport(): Plugin {
 }
 
 function fixImportsAndStyles(code: string): string {
-  return code
-    .replaceAll('$lib', 'svelte-tiler')
+  return removeTilesNamespace(code)
+    .replaceAll('#lib', 'svelte-tiler')
     .replaceAll('/index.js', '')
     .replaceAll('.js', '')
     .replaceAll(':global .example', ':global');
@@ -170,9 +167,15 @@ async function fixTileImports(code: string): Promise<string> {
     ast.instance.content = transformTileImports(ast.instance.content);
   }
   const transformed = print(ast).code.replace('../model.js', 'svelte-tiler');
-  const config = await prettierConfig;
-  return format(transformed, {
-    ...config,
-    parser: 'svelte',
+  const formatted = await format('tile.svelte', transformed, {
+    useTabs: false,
+    singleQuote: true,
+    trailingComma: 'es5',
+    printWidth: 80,
+    svelte: {},
   });
+  if (formatted.errors.length > 0) {
+    throw new Error(formatted.errors.map((error) => error.message).join('\n'));
+  }
+  return formatted.code;
 }
