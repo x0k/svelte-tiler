@@ -241,7 +241,7 @@
     isDragged,
     resolveTarget,
   } from '@x0k/svelte-dnd';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import {
     clickSuppression,
     pointerSensor,
@@ -272,7 +272,7 @@
       undefined
   );
 
-  let resizerEl: HTMLElement;
+  let resizerEl: Element;
 
   let splitClientWidth = $state.raw(0);
   let splitClientHeight = $state.raw(0);

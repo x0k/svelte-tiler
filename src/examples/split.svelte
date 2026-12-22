@@ -7,7 +7,7 @@
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { Tiler, type Tile, type Tiles } from '#lib/index.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';

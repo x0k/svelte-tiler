@@ -221,8 +221,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(yaml@2.9.1))(vitest@5.1.2)
       '@x0k/svelte-dnd':
-        specifier: ^0.5.0
-        version: 0.5.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+        specifier: ^0.6.0
+        version: 0.6.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       eslint:
         specifier: ^10.17.0
         version: 10.17.0
@@ -1085,11 +1085,11 @@ packages:
   '@vitest/utils@5.1.2':
     resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
 
-  '@x0k/svelte-dnd@0.5.0':
-    resolution: {integrity: sha512-vSOAKW+lA2Spf2Y9KliBDi5i4y+72Jp24a9giuU+teylEa5hGsxTvWc8W4GKy9rPC42hzDNf9zlTt0NtymKMXQ==}
+  '@x0k/svelte-dnd@0.6.0':
+    resolution: {integrity: sha512-9L4G3nKnfKEJP9ZWCyZlKeZpOZkigflnH/CXSUKO8EVNQ8nmtwR7c0r40XJvlHqjDPpBegFaptEIwBAvuTkAAA==}
     engines: {node: '>=20.19'}
     peerDependencies:
-      svelte: ^5.0.0
+      svelte: ^5.56.0
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -2882,7 +2882,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.1
 
-  '@x0k/svelte-dnd@0.5.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
+  '@x0k/svelte-dnd@0.6.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
     dependencies:
       esm-env: 1.2.2
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)

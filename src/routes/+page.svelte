@@ -22,7 +22,7 @@
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
   import {
     setTilerContext,

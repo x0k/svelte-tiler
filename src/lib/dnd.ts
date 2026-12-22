@@ -12,7 +12,7 @@ import type { TilerContext } from './context.ts';
 import type { Tile } from './model.js';
 
 /** The DOM platform type used by tiler drag-and-drop contexts. */
-export type TilePlatform = typeof import('@x0k/svelte-dnd/platforms/dom');
+export type TilePlatform = typeof import('@x0k/svelte-dnd/platforms/dom/core');
 
 /** The drag-and-drop context carried by a `TilerContext` (see `@x0k/svelte-dnd`). */
 export type TileDnd = Dnd<Tile, TilePlatform>;
