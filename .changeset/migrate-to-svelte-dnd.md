@@ -1,5 +1,5 @@
 ---
-'svelte-tiler': major
+'svelte-tiler': minor
 ---
 
 Migrate drag-and-drop to [`@x0k/svelte-dnd`](https://github.com/x0k/svelte-dnd) (now a peer dependency — install it alongside `svelte-tiler`).
