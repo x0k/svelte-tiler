@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     setTilerContext,
     TilerContext,
@@ -12,7 +13,7 @@
     ...rest
   }: { layout: Tile | undefined } & TilerContextOptions = $props();
 
-  setTilerContext(new TilerContext(rest));
+  setTilerContext(untrack(() => new TilerContext(rest)));
 </script>
 
 <Panel bind:layout />

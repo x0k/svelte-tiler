@@ -138,7 +138,7 @@ removed from its parent tile before the target's `onDrop` runs — and record
 the metadata the bundled tiles need:
 
 ```ts
-import { createTileDraggable } from 'svelte-tiler';
+import { createTileDraggable, createTileDroppable } from 'svelte-tiler';
 
 const draggable = createTileDraggable(ctx, {
   id: t.id,
@@ -146,14 +146,27 @@ const draggable = createTileDraggable(ctx, {
   childIndex: i,
   data: () => payload,
 });
-// inside a droppable: ctx.isOwnChild(draggable, tile.id),
-// ctx.getTileDragSourceInfo(draggable)
+
+const droppable = createTileDroppable(ctx, {
+  id: `${tile.id}:content`,
+  getTargetTileId: () => tile.id,
+  onDrop({ data }) {
+    // `ctx.isOwnChild(draggable, tile.id)` and
+    // `ctx.getTileDragSourceInfo(draggable)` are available here too
+  },
+});
 ```
 
 The returned entities are ordinary `@x0k/svelte-dnd` descriptors: attach
 them with `drag` / `drop`. If the same component can be mounted more than once
 for one tile, scope entity ids to the component instance to avoid
 registrations replacing each other.
+
+Split resizers use a separate internal DnD context (one per split component),
+so plugins and listeners configured on the application `dnd` do not observe
+resizer drags. This keeps resizers independent from tile drop targeting and
+from ghost/autoscroll behavior; resizers still use the same pointer-sensor
+defaults as the examples.
 
 ## Sensor behavior differences
 

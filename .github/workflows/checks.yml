@@ -32,8 +32,8 @@ jobs:
       - name: Build
         run: pnpm run build
 
-  unit:
-    name: Unit
+  browser:
+    name: Browser
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -70,3 +70,6 @@ jobs:
 
       - name: Run unit tests
         run: pnpm exec vitest run
+
+      - name: Run e2e tests
+        run: pnpm run test:e2e

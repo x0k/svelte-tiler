@@ -597,7 +597,7 @@
     >
       <div data-split-item style="--grow: {tile.weights[i]}">
         {#if i > 0}
-          {@const draggable = createResizerDraggable(t.id, i)}
+          {const draggable = $derived(createResizerDraggable(t.id, i))}
           <div
             data-split-resizer
             {@attach drag(draggable)}

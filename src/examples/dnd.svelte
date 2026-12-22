@@ -106,21 +106,21 @@
 
 <div class="board" bind:this={portalEl}>
   {#each columnIds as column, i (column)}
-    {@const droppable = droppables[column]}
+    {const droppable = $derived(droppables[column])}
     <div
-      class="column"
-      class:over={isOver(droppable)}
+      class={{ column: true, over: isOver(droppable) }}
       {@attach drop(droppable)}
     >
       <h2>{i === 0 ? 'First' : 'Second'}</h2>
       {#each columns[column] as item (item.id)}
-        {@const draggable = createDraggable(dnd, {
-          id: item.id,
-          data: () => item,
-        })}
+        {const draggable = $derived(
+          createDraggable(dnd, {
+            id: item.id,
+            data: () => item,
+          })
+        )}
         <div
-          class="item"
-          class:dragged={isDragged(draggable)}
+          class={{ item: true, dragged: isDragged(draggable) }}
           data-id={item.id}
           {@attach drag(draggable)}
         >

@@ -298,7 +298,7 @@
   tile: Tiles['tabs'],
   i: number
 )}
-  {@const itemCtx = Split.getItemContext()}
+  {const itemCtx = Split.getItemContext()}
   <div
     {...props}
     onclick={() => {
@@ -338,7 +338,9 @@
 {/snippet}
 
 {#snippet actions(tile: Tiles['tabs'])}
-  {@const selected: Tile | undefined = tile.children[tile.selectedTab]}
+  {const selected = $derived(
+    tile.children[tile.selectedTab] as Tile | undefined
+  )}
   {#if selected && isExamplePath(selected.id)}
     <button
       class="button"
@@ -386,7 +388,7 @@
 {/snippet}
 
 {#snippet leaf(tile: Tiles['leaf'], _: number, p: Tile | undefined)}
-  {@const handleClick = () => {
+  {const handleClick = () => {
     if (p?.type === 'tabs') {
       activeTabsId = p.id;
     }
@@ -409,9 +411,8 @@
       onclick={handleClick}
       tabindex="0"
     >
-      {#await examples[tile.name.slice(8)]() then Example}
-        <Example />
-      {/await}
+      {const Example = $derived(await examples[tile.name.slice(8)]())}
+      <Example />
     </div>
   {:else}
     <div
@@ -421,9 +422,7 @@
       onclick={handleClick}
       tabindex="0"
     >
-      {#await files[tile.name]() then content}
-        {@html content}
-      {/await}
+      {@html await files[tile.name]()}
     </div>
   {/if}
 {/snippet}

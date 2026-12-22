@@ -178,13 +178,19 @@
 
   // Props bound to an array slot can read a neighboring tile after the source
   // is removed in `onBeforeDrop` but before Svelte flushes the updated bindings.
-  // Keep the tile references created for this component instance for hooks.
-  const ownTile = untrack(() => tile);
-  const ownParent = untrack(() => parent);
+  // Keep the tile references stable for the synchronous drop hooks, but resync
+  // them after a flush when this component is reused for a different tile
+  // (e.g. the bound layout was replaced with a fresh tree of the same type).
+  let ownTile = $state.raw(untrack(() => tile));
+  let ownParent = $state.raw(untrack(() => parent));
+  $effect(() => {
+    ownTile = tile;
+    ownParent = parent;
+  });
 
   // Scope entity ids to this component instance so multiple mounted views of
   // the same tile don't replace each other's registrations.
-  const instanceId = crypto.randomUUID();
+  const instanceId = $props.id();
   const contentDroppableId = `tabs:${instanceId}:content`;
   const spacerDroppableId = `tabs:${instanceId}:spacer`;
   const tabDroppableId = (childId: string) =>
@@ -435,19 +441,23 @@
     <div data-tabs-bar>
       <div data-tabs-list>
         {#each tile.children as t, i (t.id)}
-          {@const payload = create({
-            ...tile,
-            tabs: [[tile.titles[i], t]],
-            selectedTab: 0,
-          })}
-          {@const draggable = createTileDraggable(ctx, {
-            id: tabDraggableId(t.id),
-            parentTileId: tile.id,
-            childIndex: i,
-            data: () => payload,
-          })}
-          {@const tabTarget = createSegmentedTabDroppable(t.id, i)}
-          {@const props = {
+          {const payload = $derived(
+            create({
+              ...tile,
+              tabs: [[tile.titles[i], t]],
+              selectedTab: 0,
+            })
+          )}
+          {const draggable = $derived(
+            createTileDraggable(ctx, {
+              id: tabDraggableId(t.id),
+              parentTileId: tile.id,
+              childIndex: i,
+              data: () => payload,
+            })
+          )}
+          {const tabTarget = $derived(createSegmentedTabDroppable(t.id, i))}
+          {const props = $derived({
             [DROPPABLE_ATTACHMENT_KEY]: drop(tabTarget.droppable),
             [DRAGGABLE_ATTACHMENT_KEY]: drag(draggable),
             'data-tabs-header': '',
@@ -470,7 +480,7 @@
             get 'data-vpart'() {
               return tabTarget.state.vpart;
             },
-          } satisfies HTMLAttributes<HTMLElement>}
+          } satisfies HTMLAttributes<HTMLElement>)}
           {@render tabHeader(props, tile, i, draggable)}
         {/each}
       </div>
