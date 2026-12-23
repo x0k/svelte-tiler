@@ -33,17 +33,17 @@ export interface TileDefinition<T extends TileType> {
 
 export type TileDefinitions = { [T in TileType]: TileDefinition<T> };
 
-export interface TilerContextOptions {
+export interface TilerContextOptions<DndType extends TileDnd = TileDnd> {
   definitions: TileDefinitions;
   /**
    * Drag-and-drop context (from `@x0k/svelte-dnd`), created via `createDnd`
    * with the DOM platform and the plugins you need (at minimum
    * `pointerSensor()` for drags to work).
    */
-  dnd: TileDnd;
+  dnd: DndType;
 }
 
-export class TilerContext {
+export class TilerContext<DndType extends TileDnd = TileDnd> {
   protected definitions: TileDefinitions;
 
   protected registry = new FinalizationRegistry<string>((id) => {
@@ -56,9 +56,9 @@ export class TilerContext {
   protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
   protected dropOperation: TileOperation | undefined;
 
-  readonly dnd: TileDnd;
+  readonly dnd: DndType;
 
-  constructor(options: TilerContextOptions) {
+  constructor(options: TilerContextOptions<DndType>) {
     this.definitions = options.definitions;
     this.dnd = options.dnd;
   }
@@ -84,6 +84,9 @@ export class TilerContext {
 
   registerTileDragSource(draggable: TileDraggable, info: TileDragSourceInfo) {
     this.dragSourceInfos.set(draggable, info);
+    return () => {
+      this.dragSourceInfos.delete(draggable);
+    };
   }
 
   getTileDragSourceInfo(

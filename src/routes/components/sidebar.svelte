@@ -1,6 +1,6 @@
 <script lang="ts">
-  import GitHub from '~icons/codicon/github-inverted';
   import type { Snippet } from 'svelte';
+  import GitHub from '~icons/codicon/github-inverted';
 
   const {
     children,

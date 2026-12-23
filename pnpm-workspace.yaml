@@ -40,7 +40,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/typescript-estree@8.77.0'
   - '@typescript-eslint/utils@8.77.0'
   - '@typescript-eslint/visitor-keys@8.77.0'
-  - '@x0k/svelte-dnd@0.6.0'
+  - '@x0k/svelte-dnd@0.9.1'
   - 'globals@17.15.1'
   - 'hookified@3.3.1'
   - 'marked@18.4.4'

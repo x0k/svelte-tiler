@@ -37,12 +37,12 @@ const ctx = new TilerContext({ dnd, definitions });
 After — the sensor, clone preparation and targeting are explicit:
 
 ```ts
-import type { Tile } from 'svelte-tiler';
 import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
 import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
 import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
-import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+import type { Tile } from 'svelte-tiler';
 
 let portalEl: HTMLDivElement | undefined;
 const dndPlatform = {

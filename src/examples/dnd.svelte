@@ -10,16 +10,17 @@
     itemType,
     resolveTarget,
   } from '@x0k/svelte-dnd';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { layoutRectOf } from '@x0k/svelte-dnd/platforms/dom/layout';
+  import { autoscroll } from '@x0k/svelte-dnd/plugins/autoscroll';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import {
     clickSuppression,
     pointerSensor,
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
-  import { autoscroll } from '@x0k/svelte-dnd/plugins/autoscroll';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
-  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
 
   interface Item {
     id: string;
@@ -34,6 +35,7 @@
   const dndPlatform = {
     ...platform,
     prepareGhostClone,
+    layoutRectOf,
     rootElement: () => {
       if (!portalEl) {
         throw new Error('Portal element is not mounted');

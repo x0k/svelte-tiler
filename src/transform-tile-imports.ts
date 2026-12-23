@@ -7,8 +7,8 @@ import type {
   Literal,
   Identifier,
 } from 'estree';
-import { walk } from 'zimmerframe';
 import type { AST } from 'svelte/compiler';
+import { walk } from 'zimmerframe';
 
 interface TypedImportSpecifier extends ImportSpecifier {
   importKind?: 'type' | 'value';

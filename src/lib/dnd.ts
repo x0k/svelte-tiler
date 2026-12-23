@@ -1,15 +1,27 @@
 import {
   createDraggable,
   createDroppable,
+  drag,
+  drop,
+  operation,
+  own,
+  sourceOf,
   type Dnd,
   type Draggable,
   type DragOperation,
   type Droppable,
   type DroppableOptions,
 } from '@x0k/svelte-dnd';
+import {
+  createSortableList,
+  sortableConfig,
+  type LayoutPlatform,
+  type SortableBehavior,
+  type SortableList,
+} from '@x0k/svelte-dnd/sortable';
 
 import type { TilerContext } from './context.ts';
-import type { Tile } from './model.js';
+import type { Tile, TileInsertData, Tiles, TileType } from './model.js';
 
 /** The DOM platform type used by tiler drag-and-drop contexts. */
 export type TilePlatform = typeof import('@x0k/svelte-dnd/platforms/dom/core');
@@ -31,6 +43,126 @@ export type TileOperation = DragOperation<Tile, TilePlatform>;
 export interface TileDragSourceInfo {
   parentTileId: string;
   childIndex: number;
+}
+
+/**
+ * Attaches drag and drop handlers to a tile child and registers the
+ * draggable as its drag source.
+ */
+export function attachTileChild(
+  ctx: TilerContext,
+  tile: Tile,
+  index: number,
+  entities: { draggable: TileDraggable; droppable: TileDroppable }
+): (node: Element) => () => void {
+  const { draggable, droppable } = entities;
+  return (node) => {
+    const cleanupDrag = drag(draggable)(node);
+    const cleanupDrop = drop(droppable)(node);
+    const cleanupSource = ctx.registerTileDragSource(draggable, {
+      parentTileId: tile.id,
+      childIndex: index,
+    });
+    return () => {
+      cleanupSource();
+      cleanupDrop?.();
+      cleanupDrag?.();
+    };
+  };
+}
+
+function removeActiveSource(ctx: TilerContext): boolean {
+  const op = operation(ctx.dnd);
+  const source = op ? sourceOf(op) : undefined;
+  const info = source ? ctx.getTileDragSourceInfo(source) : undefined;
+  if (!info) {
+    return false;
+  }
+  ctx.removeChildFromTile(info.parentTileId, info.childIndex);
+  return true;
+}
+
+type SortableDnd = Dnd<Tile, LayoutPlatform<TilePlatform>>;
+
+function isTile(value: unknown): value is Tile {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'type' in value &&
+    typeof value.type === 'string' &&
+    'children' in value &&
+    Array.isArray(value.children)
+  );
+}
+
+export function createTileTypeGuard<T extends TileType>(type: T) {
+  return (value: Tile): value is Tile & Tiles[T] & TileInsertData<T> =>
+    value.type === type;
+}
+
+export interface CreateTileSortableOptions<
+  T extends TileType,
+  Item extends Tiles[T] & Tile,
+> {
+  getTile: () => Tiles[T] & { readonly type: T };
+  items: () => readonly Item[];
+  behavior: SortableBehavior<Item, ''>;
+  /**
+   * Tile-specific rule deciding whether a foreign dragged tile can be
+   * inserted into this tile. Should narrow accepted payloads to the shape
+   * expected by the tile's `onInsert`.
+   */
+  accepts: (data: Tile) => data is Tile & TileInsertData<T>;
+  /** @default 'x' */
+  axis?: 'x' | 'y';
+}
+
+/**
+ * Creates an owned single-list sortable for a tile. Foreign drops remove the
+ * active source child and insert the dragged item into this tile when
+ * `accepts` matches the dragged payload; all other events are delegated to
+ * `behavior`.
+ */
+export function createTileSortable<
+  T extends TileType,
+  Item extends Tiles[T] & Tile,
+  DndType extends SortableDnd,
+>(
+  ctx: TilerContext<DndType>,
+  {
+    getTile,
+    items,
+    behavior,
+    accepts,
+    axis = 'x',
+  }: CreateTileSortableOptions<T, Item>
+): SortableList<Item, '', Tile, TilePlatform> {
+  const config = sortableConfig<Item>({
+    axis,
+    items,
+    // The sortable config receives untrusted foreign payloads; validate the
+    // tile shape before applying the tile-specific `accepts` guard.
+    accepts: (data) => isTile(data) && accepts(data),
+    onEvent(event, context) {
+      if (event.phase === 'drop' && event.source.kind === 'foreign') {
+        if (
+          event.target &&
+          accepts(event.source.item) &&
+          removeActiveSource(ctx)
+        ) {
+          ctx.insertInto<T>(getTile(), event.target.index, event.source.item);
+        }
+        return;
+      }
+      behavior(event, context);
+    },
+  });
+  return own(
+    ctx.dnd,
+    createSortableList<Item, Tile, TilePlatform>(ctx.dnd, config)
+  );
 }
 
 export interface CreateTileDraggableOptions {
@@ -94,10 +226,11 @@ export function createTileDroppable<Accepted extends Tile = Tile>(
   ctx: TilerContext,
   options: CreateTileDroppableOptions<Accepted>
 ): TileDroppable {
-  const { getTargetTileId, ...droppableOptions } = options;
-  const entity = createDroppable(ctx.dnd, droppableOptions);
+  const entity = createDroppable(ctx.dnd, options);
   ctx.registerTileDropTarget(entity, {
-    getTargetTileId: getTargetTileId ?? (() => undefined),
+    getTargetTileId(op) {
+      return options.getTargetTileId?.(op);
+    },
   });
   return entity;
 }

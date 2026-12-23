@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { getContext, setContext, type Snippet } from 'svelte';
 
-  import type { Registry } from '#lib/shared/registry.js';
+  import type { TilerContext } from '#lib/context.js';
   import {
     insertWithDeduplication,
     type Tile,
@@ -9,7 +9,7 @@
     type TileProps,
     type Tiles,
   } from '#lib/model.js';
-  import type { TilerContext } from '#lib/context.js';
+  import type { Registry } from '#lib/shared/registry.js';
 
   declare module '../model.js' {
     interface TileRegistry {

@@ -1,16 +1,16 @@
 <script lang="ts" module>
-  import { getContext, setContext, type Snippet } from 'svelte';
-  import type { HTMLAttributes } from 'svelte/elements';
-  import { createAttachmentKey } from 'svelte/attachments';
-
   import type { Draggable } from '@x0k/svelte-dnd';
-  import type { Registry } from '#lib/shared/registry.js';
+  import { getContext, setContext, type Snippet } from 'svelte';
+  import { createAttachmentKey } from 'svelte/attachments';
+  import type { HTMLAttributes } from 'svelte/elements';
+
+  import type { TilerContext } from '#lib/context.js';
   import {
     insertWithDeduplication,
     type Tile,
     type Tiles,
   } from '#lib/model.js';
-  import type { TilerContext } from '#lib/context.js';
+  import type { Registry } from '#lib/shared/registry.js';
 
   export type HeadersDirection = Direction | 'none';
 
@@ -146,13 +146,6 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
-
-  import {
-    getRectParts,
-    type Direction,
-    type EdgePart,
-  } from '#lib/shared/spatial.js';
   import {
     currentPointOf,
     drag,
@@ -162,9 +155,9 @@
     isOver,
     payloadOf,
   } from '@x0k/svelte-dnd';
+  import { untrack } from 'svelte';
 
   import { getTilerContext } from '#lib/context.js';
-  import type { TileInsertData, TileProps } from '#lib/model.js';
   import {
     createTileDraggable,
     createTileDroppable,
@@ -173,6 +166,12 @@
     type TileOperation,
     type TilePlatform,
   } from '#lib/dnd.js';
+  import type { TileInsertData, TileProps } from '#lib/model.js';
+  import {
+    getRectParts,
+    type Direction,
+    type EdgePart,
+  } from '#lib/shared/spatial.js';
 
   let { tile = $bindable(), parent, child }: TileProps<'tabs'> = $props();
 

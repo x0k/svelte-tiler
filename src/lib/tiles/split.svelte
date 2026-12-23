@@ -1,14 +1,10 @@
 <script lang="ts" module>
+  import type { Draggable } from '@x0k/svelte-dnd';
+  import { targetOf } from '@x0k/svelte-dnd';
   import { getContext, setContext, tick, type Snippet } from 'svelte';
 
-  import type { Draggable } from '@x0k/svelte-dnd';
-
+  import type { TilerContext } from '#lib/context.js';
   import type { TilePlatform } from '#lib/dnd.js';
-
-  import type { Registry } from '#lib/shared/registry.js';
-  import { normalize, type Constraint } from '#lib/shared/constraints.js';
-  import type { Direction } from '#lib/shared/spatial.js';
-  import { almostEqual } from '#lib/shared/math.js';
   import {
     insertWithDeduplication,
     type Tile,
@@ -16,10 +12,11 @@
     type TileProps,
     type Tiles,
   } from '#lib/model.js';
-  import { targetOf } from '@x0k/svelte-dnd';
-
-  import type { TilerContext } from '#lib/context.js';
   import Provider from '#lib/provider.svelte';
+  import { normalize, type Constraint } from '#lib/shared/constraints.js';
+  import { almostEqual } from '#lib/shared/math.js';
+  import type { Registry } from '#lib/shared/registry.js';
+  import type { Direction } from '#lib/shared/spatial.js';
 
   declare module '../model.js' {
     interface TileRegistry {

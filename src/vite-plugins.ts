@@ -1,22 +1,22 @@
-import type { Plugin } from 'vite';
 import { readFile } from 'fs/promises';
 import * as path from 'path';
 
-import ts from '@shikijs/langs/typescript';
-import svelte from '@shikijs/langs/svelte';
-import monokai from '@shikijs/themes/monokai';
-import shellscript from '@shikijs/langs/shellscript';
 import diff from '@shikijs/langs/diff';
 import json from '@shikijs/langs/json';
-import { createHighlighterCoreSync } from 'shiki/core';
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+import shellscript from '@shikijs/langs/shellscript';
+import svelte from '@shikijs/langs/svelte';
+import ts from '@shikijs/langs/typescript';
+import monokai from '@shikijs/themes/monokai';
 import { marked } from 'marked';
 import markedAlert from 'marked-alert';
-import { parse, print } from 'svelte/compiler';
 import { format } from 'oxfmt';
+import { createHighlighterCoreSync } from 'shiki/core';
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+import { parse, print } from 'svelte/compiler';
+import type { Plugin } from 'vite';
 
-import { transformTileImports } from './transform-tile-imports.ts';
 import { removeTilesNamespace } from './transform-example-source.ts';
+import { transformTileImports } from './transform-tile-imports.ts';
 
 const shiki = createHighlighterCoreSync({
   themes: [monokai],

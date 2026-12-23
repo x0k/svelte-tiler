@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Render from './render.svelte';
   import type { Tile } from './model.js';
+  import Render from './render.svelte';
 
   let { layout = $bindable() }: { layout: Tile | undefined } = $props();
 </script>

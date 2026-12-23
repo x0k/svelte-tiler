@@ -1,24 +1,22 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements';
-  import { SvelteMap } from 'svelte/reactivity';
-
-  import type { Constraint } from '#lib/shared/constraints.js';
-  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import {
     createDnd,
     dragHandle,
     itemType,
     resolveTarget,
   } from '@x0k/svelte-dnd';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import {
     clickSuppression,
     pointerSensor,
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
-  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import type { HTMLAttributes } from 'svelte/elements';
+  import { SvelteMap } from 'svelte/reactivity';
+
   import {
     Panel,
     setTilerContext,
@@ -27,6 +25,8 @@
     type TileDraggable,
     type Tiles,
   } from '#lib/index.js';
+  import type { Constraint } from '#lib/shared/constraints.js';
+  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';
   import * as Tabs from '#lib/tiles/tabs.svelte';

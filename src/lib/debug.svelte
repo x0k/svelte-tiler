@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Tile } from './model.js';
   import Self from './debug.svelte';
+  import type { Tile } from './model.js';
 
   const { tile, level = 0 }: { tile: Tile; level?: number } = $props();
 </script>

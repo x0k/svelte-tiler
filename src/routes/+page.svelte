@@ -1,29 +1,27 @@
 <script lang="ts">
-  import type { Component } from 'svelte';
-  import type { HTMLAttributes } from 'svelte/elements';
-  import CodiconClose from '~icons/codicon/close';
-  import CodiconCloseAll from '~icons/codicon/close-all';
-  import MaterialIconThemeSvelte from '~icons/material-icon-theme/svelte';
-  import CodiconLinkExternal from '~icons/codicon/link-external';
-  import CodiconCopy from '~icons/codicon/copy';
-
-  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
-  import type { Constraint } from '#lib/shared/constraints.js';
   import {
     createDnd,
     createDraggable,
     itemType,
     resolveTarget,
   } from '@x0k/svelte-dnd';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import {
     clickSuppression,
     pointerSensor,
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
-  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import type { Component } from 'svelte';
+  import type { HTMLAttributes } from 'svelte/elements';
+  import CodiconClose from '~icons/codicon/close';
+  import CodiconCloseAll from '~icons/codicon/close-all';
+  import CodiconCopy from '~icons/codicon/copy';
+  import CodiconLinkExternal from '~icons/codicon/link-external';
+  import MaterialIconThemeSvelte from '~icons/material-icon-theme/svelte';
+
   import {
     setTilerContext,
     Panel,
@@ -32,22 +30,24 @@
     type Tile,
     type TileDraggable,
   } from '#lib/index.js';
-  import * as Split from '#lib/tiles/split.svelte';
+  import type { Constraint } from '#lib/shared/constraints.js';
+  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
-  import * as Tabs from '#lib/tiles/tabs.svelte';
+  import * as Split from '#lib/tiles/split.svelte';
   import * as STabs from '#lib/tiles/stabs.svelte';
+  import * as Tabs from '#lib/tiles/tabs.svelte';
 
+  import { copyTextToClipboard } from './clipboard.ts';
+  import ExplorerNode from './components/explorer-node.svelte';
+  import FileIcon from './components/file-icon.svelte';
+  import Sidebar from './components/sidebar.svelte';
   import {
     buildTree,
     getFileExtension,
     type FileNode,
     type TreeNode,
   } from './file-tree.ts';
-  import Sidebar from './components/sidebar.svelte';
-  import FileIcon from './components/file-icon.svelte';
-  import ExplorerNode from './components/explorer-node.svelte';
   import { createReplLink } from './repl.ts';
-  import { copyTextToClipboard } from './clipboard.ts';
 
   const files = Object.assign(
     import.meta.glob(['./docs/*', './*.md'], {
