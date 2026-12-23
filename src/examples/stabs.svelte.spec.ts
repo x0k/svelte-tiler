@@ -63,7 +63,7 @@ describe('stabs example', () => {
     await dragOnto(
       sortableBar.querySelector('[role="tab"]')!,
       swapBar.querySelectorAll('[role="tab"]')[1],
-      { x: 1, y: 1 }
+      { x: 4, y: 20 }
     );
 
     await expect.poll(sortableTabs).toEqual(['Bar', 'Baz']);
@@ -90,7 +90,7 @@ describe('stabs example', () => {
     await dragOnto(
       swapBar.querySelector('[role="tab"]')!,
       sortableBar.querySelectorAll('[role="tab"]')[1],
-      { x: 1, y: 1 }
+      { x: 4, y: 20 }
     );
 
     await expect.poll(sortableTabs).toEqual(['Foo', 'Toto', 'Bar', 'Baz']);
@@ -164,7 +164,7 @@ describe('stabs example', () => {
       await dragOnto(
         sortableBar.querySelector('[role="tab"]')!,
         swapBar.querySelector('[role="tab"]')!,
-        { x: 1, y: 1 }
+        { x: 4, y: 20 }
       );
       await expect
         .poll(() => sortableBar.querySelectorAll('[role="tab"]').length)
