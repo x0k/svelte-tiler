@@ -265,11 +265,7 @@
     {#snippet children(overlay)}
       <div
         data-tabs-content
-        data-over={
-          isOver(overlay.droppable) &&
-          overlay.draggable !== undefined &&
-          ctx.isOwnChild(overlay.draggable, tile.id)
-        }
+        data-over={isOver(overlay.droppable)}
         {@attach drop(overlay.droppable)}
       >
         {content}
@@ -295,6 +291,7 @@
     --color-bg: #f8f8f2;
     --color-selected: #ccccc7;
     --color-text: #1e1f1c;
+    --color-success: #a6e22e;
 
     color: var(--color-text);
     height: 400px;
@@ -329,25 +326,10 @@
       &[aria-selected='true'] {
         background-color: var(--color-selected);
       }
-      &[data-over='true'] {
-        outline: 2px solid var(--color-text);
+      &[data-over='true'],
+      &[data-indicator] {
+        outline: 2px solid var(--color-success);
         outline-offset: -2px;
-      }
-      &[data-indicator]::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 2px;
-        border-radius: 1px;
-        background-color: var(--color-text);
-        pointer-events: none;
-      }
-      &[data-indicator='before']::after {
-        left: calc(var(--tabs-gap) / -2 - 1px);
-      }
-      &[data-indicator='after']::after {
-        right: calc(var(--tabs-gap) / -2 - 1px);
       }
       &[data-dragged='true'] {
         opacity: 0.4;
@@ -362,7 +344,7 @@
       justify-content: center;
       border-radius: 10px;
       &[data-over='true'] {
-        outline: 2px solid var(--color-text);
+        outline: 2px solid var(--color-success);
         outline-offset: -2px;
       }
     }
@@ -372,15 +354,20 @@
       pointer-events: none;
     }
     [data-tabs-content] {
+      position: relative;
       flex-grow: 1;
       display: flex;
       align-items: center;
       justify-content: center;
       background-color: var(--color-bg);
       border-radius: 15px;
-      &[data-over='true'] {
-        outline: 2px solid var(--color-text);
-        outline-offset: -2px;
+      &[data-over='true']::after {
+        content: '';
+        position: absolute;
+        inset: 0.2rem;
+        border: 2px solid var(--color-success);
+        border-radius: 9px;
+        pointer-events: none;
       }
     }
   }
