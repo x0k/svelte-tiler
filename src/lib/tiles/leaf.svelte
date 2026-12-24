@@ -12,9 +12,12 @@
     }
   }
 
-  export function create<N extends string>(name: N): Tiles['leaf'] {
+  export function create<N extends string>(
+    name: N,
+    id?: string
+  ): Tiles['leaf'] {
     return {
-      id: crypto.randomUUID(),
+      id: id ?? crypto.randomUUID(),
       type: 'leaf',
       name,
       children: [],

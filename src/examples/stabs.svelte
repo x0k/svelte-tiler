@@ -5,7 +5,6 @@
     isDragged,
     isOver,
     itemType,
-    own,
     resolveTarget,
   } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
@@ -19,14 +18,16 @@
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { moveBehavior, swapBehavior } from '@x0k/svelte-dnd/sortable';
+  import type { HTMLAttributes } from 'svelte/elements';
 
+  import SortableList from '#lib/components/sortable-list.svelte';
   import {
     attachTileChild,
-    createTileSortable,
     createTileTypeGuard,
     setTilerContext,
     TilerContext,
     type Tile,
+    type TileDroppable,
     type Tiles,
   } from '#lib/index.js';
   import Panel from '#lib/panel.svelte';
@@ -37,16 +38,17 @@
   import * as tiles from './tiles.js';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
+  const bars = {
+    sortable: sortableBar,
+    swap: swapBar,
+  };
   const createTabs = STabs.setup({
-    bars: fromRecord({
-      sortable: sortableBar,
-      swap: swapBar,
-    }),
+    bars: fromRecord(bars),
     empty: fromRecord({
       stabs: stabsEmpty,
     }),
   });
-  let layout = $state(
+  let sortLayout = $state(
     createTabs({
       bar: 'sortable',
       empty: 'stabs',
@@ -105,134 +107,127 @@
 
   const isStabsTile = createTileTypeGuard('stabs');
 
-  function tabItems(tile: Tiles['stabs'], bar: string): Tiles['stabs'][] {
-    return tile.children.map((child, i) => ({
-      id: `tab:${child.id}`,
-      type: 'stabs',
-      titles: [tile.titles[i]],
-      children: [child],
-      bar,
-      selectedTab: 0,
-    }));
+  function tabItems(tile: Tiles['stabs'], bar: keyof typeof bars) {
+    return tile.children.map((child, i) =>
+      createTabs({
+        id: `tab:${child.id}`,
+        bar,
+        tabs: [[tile.titles[i], child]],
+      })
+    );
+  }
+
+  function tabAttributes(
+    tile: Tiles['stabs'],
+    index: number
+  ): HTMLAttributes<HTMLDivElement> {
+    return {
+      class: 'tabs-header',
+      role: 'tab',
+      tabindex: 0,
+      'aria-selected': tile.selectedTab === index,
+      onclick: () => (tile.selectedTab = index),
+      onkeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          tile.selectedTab = index;
+        }
+      },
+    };
   }
 </script>
 
 <div class="stabs" bind:this={portalEl}>
-  <Panel bind:layout />
+  <Panel bind:layout={sortLayout} />
   <Panel bind:layout={swapLayout} />
 </div>
 
 {#snippet sortableBar(tile: Tiles['stabs'])}
   {const items = $derived(tabItems(tile, 'sortable'))}
-  {const sortable = own(
-    ctx.dnd,
-    createTileSortable(ctx, {
-      getTile: () => tile,
-      items: () => items,
-      accepts: isStabsTile,
-      behavior: moveBehavior({
-        live: false,
-        onMove({ item, from, to }) {
-          if (from) {
-            ctx.removeChildFrom(tile, from.index);
-          }
-          if (to) {
-            ctx.insertInto(tile, to.index, item);
-          }
-        },
-      }),
-    })
-  )}
-  {const trailing = $derived(sortable.gap('', items.length))}
-  <div class="tabs-bar" aria-label="Sortable tabs">
-    {#each items as item, i (item.id)}
-      {const entities = $derived(sortable.item(item))}
-      {const dragged = $derived(isDragged(entities.draggable))}
-      <div
-        class="tabs-header"
-        role="tab"
-        tabindex="0"
-        aria-selected={tile.selectedTab === i}
-        data-dragged={dragged}
-        data-indicator={sortable.edge(item)}
-        onclick={() => (tile.selectedTab = i)}
-        onkeydown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            tile.selectedTab = i;
-          }
-        }}
-        {@attach attachTileChild(ctx, tile, i, entities)}
-      >
-        {tile.titles[i]}
+  <SortableList
+    {tile}
+    {items}
+    accepts={isStabsTile}
+    behavior={moveBehavior({
+      live: false,
+      onMove({ item, from, to }) {
+        if (from) {
+          ctx.removeChildFrom(tile, from.index);
+        }
+        if (to) {
+          ctx.insertInto(tile, to.index, item);
+        }
+      },
+    })}
+  >
+    {#snippet children(sortable)}
+      {const trailing = $derived(sortable.gap('', items.length))}
+      <div class="tabs-bar" aria-label="Sortable tabs">
+        {#each items as item, i (item.id)}
+          {const entities = $derived(sortable.item(item))}
+          <div
+            {...tabAttributes(tile, i)}
+            data-dragged={isDragged(entities.draggable)}
+            data-indicator={sortable.edge(item)}
+            {@attach attachTileChild(ctx, tile, i, entities)}
+          >
+            {tile.titles[i]}
+          </div>
+        {/each}
+        {@render tabsBarSpace(trailing, items.length === 0)}
       </div>
-    {/each}
-    <div
-      class="tabs-bar-space"
-      data-over={isOver(trailing)}
-      {@attach drop(trailing)}
-    >
-      {#if items.length === 0}
-        <span class="tabs-bar-placeholder">Drop tabs here</span>
-      {/if}
-    </div>
-  </div>
+    {/snippet}
+  </SortableList>
 {/snippet}
 
 {#snippet swapBar(tile: Tiles['stabs'])}
   {const items = $derived(tabItems(tile, 'swap'))}
-  {const sortable = own(
-    ctx.dnd,
-    createTileSortable(ctx, {
-      getTile: () => tile,
-      items: () => items,
-      accepts: isStabsTile,
-      behavior: swapBehavior({
-        onSwap({ item, from, target, to }) {
-          tile.children[from.index] = target.children[0];
-          tile.children[to.index] = item.children[0];
-          tile.titles[from.index] = target.titles[0];
-          tile.titles[to.index] = item.titles[0];
-          tile.selectedTab = to.index;
-        },
-      }),
-    })
-  )}
-  {const trailing = $derived(sortable.gap('', items.length))}
-  <div class="tabs-bar" aria-label="Swap tabs">
-    {#each items as item, i (item.id)}
-      {const entities = $derived(sortable.item(item))}
-      <div
-        class="tabs-header"
-        role="tab"
-        tabindex="0"
-        aria-selected={tile.selectedTab === i}
-        data-over={
-          !isDragged(entities.draggable) && isOver(entities.droppable)
-            ? 'true'
-            : 'false'
-        }
-        onclick={() => (tile.selectedTab = i)}
-        onkeydown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            tile.selectedTab = i;
-          }
-        }}
-        {@attach attachTileChild(ctx, tile, i, entities)}
-      >
-        {tile.titles[i]}
+  <SortableList
+    {tile}
+    {items}
+    accepts={isStabsTile}
+    behavior={swapBehavior({
+      onSwap({ item, from, target, to }) {
+        tile.children[from.index] = target.children[0];
+        tile.children[to.index] = item.children[0];
+        tile.titles[from.index] = target.titles[0];
+        tile.titles[to.index] = item.titles[0];
+        tile.selectedTab = to.index;
+      },
+    })}
+  >
+    {#snippet children(sortable)}
+      {const trailing = $derived(sortable.gap('', items.length))}
+      <div class="tabs-bar" aria-label="Swap tabs">
+        {#each items as item, i (item.id)}
+          {const entities = $derived(sortable.item(item))}
+          <div
+            {...tabAttributes(tile, i)}
+            data-over={
+              !isDragged(entities.draggable) && isOver(entities.droppable)
+                ? 'true'
+                : 'false'
+            }
+            {@attach attachTileChild(ctx, tile, i, entities)}
+          >
+            {tile.titles[i]}
+          </div>
+        {/each}
+        {@render tabsBarSpace(trailing, items.length === 0)}
       </div>
-    {/each}
-    <div
-      class="tabs-bar-space"
-      data-over={isOver(trailing)}
-      {@attach drop(trailing)}
-    >
-      {#if items.length === 0}
-        <span class="tabs-bar-placeholder">Drop tabs here</span>
-      {/if}
-    </div>
+    {/snippet}
+  </SortableList>
+{/snippet}
+
+{#snippet tabsBarSpace(trailing: TileDroppable, empty: boolean)}
+  <div
+    class="tabs-bar-space"
+    data-over={isOver(trailing)}
+    {@attach drop(trailing)}
+  >
+    {#if empty}
+      <span class="tabs-bar-placeholder">Drop tabs here</span>
+    {/if}
   </div>
 {/snippet}
 
@@ -267,7 +262,6 @@
     .tabs-bar {
       --tabs-gap: 0.2rem;
       overflow-x: auto;
-      scrollbar-width: thin;
       display: flex;
       gap: var(--tabs-gap);
       padding: 0.2rem;
@@ -276,8 +270,8 @@
     }
     .tabs-header {
       position: relative;
-      width: min-content !important;
-      height: min-content !important;
+      width: min-content;
+      height: min-content;
       padding: 0.5rem 2rem;
       border-radius: 10px;
       background-color: var(--color-bg);

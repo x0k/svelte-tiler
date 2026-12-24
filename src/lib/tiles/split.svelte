@@ -37,6 +37,7 @@
   }
 
   export interface SplitOptions<R extends string> {
+    id?: string;
     children: SplitTileOptions[];
     resizer?: R;
     /** @default "row" */
@@ -57,7 +58,7 @@
       constraints.push(c.constraints ?? []);
     }
     return {
-      id: crypto.randomUUID(),
+      id: options.id ?? crypto.randomUUID(),
       type: 'split',
       children,
       weights,
