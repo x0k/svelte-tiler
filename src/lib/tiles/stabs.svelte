@@ -26,7 +26,6 @@
   }
 
   export interface STabsOptions<B extends string, E extends string> {
-    id?: string;
     tabs: [string, Tile][];
     /** @default 0 */
     selectedTab?: number;
@@ -44,7 +43,7 @@
       children.push(tab[1]);
     }
     return {
-      id: options.id ?? crypto.randomUUID(),
+      id: crypto.randomUUID(),
       type: 'stabs',
       titles,
       children,

@@ -110,7 +110,6 @@
   function tabItems(tile: Tiles['stabs'], bar: keyof typeof bars) {
     return tile.children.map((child, i) =>
       createTabs({
-        id: `tab:${child.id}`,
         bar,
         tabs: [[tile.titles[i], child]],
       })

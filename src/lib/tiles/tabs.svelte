@@ -37,7 +37,6 @@
     E extends string,
     A extends string,
   > {
-    id?: string;
     tabs: [string, Tile][];
     /** @default "none" */
     headersDirection?: HeadersDirection;
@@ -62,7 +61,7 @@
       children.push(tab[1]);
     }
     return {
-      id: options.id ?? crypto.randomUUID(),
+      id: crypto.randomUUID(),
       type: 'tabs',
       children,
       titles,
@@ -463,8 +462,6 @@
           {const payload = $derived(
             create({
               ...tile,
-              // Tab drag payloads need their own identity, not the parent tile's.
-              id: undefined,
               tabs: [[tile.titles[i], t]],
               selectedTab: 0,
             })
