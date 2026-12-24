@@ -2,6 +2,8 @@
   import type { Component } from 'svelte';
   import Folder from '~icons/codicon/folder';
   import FolderOpen from '~icons/codicon/folder-opened';
+  import MaterialIconThemeFolderComponents from '~icons/material-icon-theme/folder-components';
+  import MaterialIconThemeFolderComponentsOpen from '~icons/material-icon-theme/folder-components-open';
   import MaterialIconThemeFolderDocs from '~icons/material-icon-theme/folder-docs';
   import MaterialIconThemeFolderDocsOpen from '~icons/material-icon-theme/folder-docs-open';
   import MaterialIconThemeFolderExamples from '~icons/material-icon-theme/folder-examples';
@@ -14,6 +16,10 @@
   import MaterialIconThemeFolderUiOpen from '~icons/material-icon-theme/folder-ui-open';
 
   const icons: Record<string, [Component, Component]> = {
+    components: [
+      MaterialIconThemeFolderComponents,
+      MaterialIconThemeFolderComponentsOpen,
+    ],
     lib: [MaterialIconThemeFolderLib, MaterialIconThemeFolderLibOpen],
     docs: [MaterialIconThemeFolderDocs, MaterialIconThemeFolderDocsOpen],
     shared: [MaterialIconThemeFolderShared, MaterialIconThemeFolderSharedOpen],

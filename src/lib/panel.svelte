@@ -10,5 +10,6 @@
     bind:tile={layout}
     bind:parent={() => undefined, (t) => (layout = t)}
     index={0}
+    depth={0}
   />
 {/if}

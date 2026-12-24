@@ -4,7 +4,7 @@
   import { createContext, tick, type Snippet } from 'svelte';
 
   import type { TilerContext } from '#lib/context.js';
-  import type { TilePlatform } from '#lib/dnd.js';
+  import type { TilePlatform } from '#lib/dnd/index.js';
   import {
     insertWithDeduplication,
     type Tile,

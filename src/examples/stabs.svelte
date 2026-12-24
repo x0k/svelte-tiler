@@ -5,7 +5,6 @@
     isDragged,
     isOver,
     itemType,
-    resolveTarget,
   } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
@@ -20,13 +19,19 @@
   import { moveBehavior, swapBehavior } from '@x0k/svelte-dnd/sortable';
   import type { HTMLAttributes } from 'svelte/elements';
 
+  import DropOverlay, {
+    type DropOverlayDropContext,
+    type DropParts,
+  } from '#lib/components/drop-overlay.svelte';
   import SortableList from '#lib/components/sortable-list.svelte';
   import {
-    attachTileChild,
+    dragAndDrop,
     createTileTypeGuard,
+    createTileTargetResolver,
     setTilerContext,
     TilerContext,
     type Tile,
+    type TileDraggable,
     type TileDroppable,
     type Tiles,
   } from '#lib/index.js';
@@ -70,7 +75,6 @@
       ],
     })
   );
-
   let portalEl: HTMLDivElement | undefined;
   const dndPlatform = {
     ...platform,
@@ -83,9 +87,15 @@
       return portalEl;
     },
   };
+  const ctx: TilerContext = new TilerContext({
+    get dnd() {
+      return dnd;
+    },
+    definitions: { ...tiles, leaf: Leaf, stabs: STabs },
+  });
   const dnd = createDnd({
     platform: dndPlatform,
-    resolveTarget,
+    resolveTarget: createTileTargetResolver(ctx),
     itemType: itemType<Tile>(),
     plugins: [
       pointerSensor({
@@ -98,10 +108,6 @@
   });
   $effect(() => () => {
     dnd[Symbol.dispose]();
-  });
-  const ctx = new TilerContext({
-    dnd,
-    definitions: { ...tiles, leaf: Leaf, stabs: STabs },
   });
   setTilerContext(ctx);
 
@@ -169,7 +175,7 @@
             {...tabAttributes(tile, i)}
             data-dragged={isDragged(entities.draggable)}
             data-indicator={sortable.edge(item)}
-            {@attach attachTileChild(ctx, tile, i, entities)}
+            {@attach dragAndDrop(entities)}
           >
             {tile.titles[i]}
           </div>
@@ -208,7 +214,7 @@
                 ? 'true'
                 : 'false'
             }
-            {@attach attachTileChild(ctx, tile, i, entities)}
+            {@attach dragAndDrop(entities)}
           >
             {tile.titles[i]}
           </div>
@@ -231,12 +237,57 @@
   </div>
 {/snippet}
 
-{#snippet stabsEmpty()}
-  <div data-tabs-content>No tabs</div>
+{#snippet stabsContent(tile: Tiles['stabs'], content: string)}
+  <DropOverlay
+    {tile}
+    accepts={(data: Tile, draggable: TileDraggable): data is Tiles['stabs'] =>
+      data.type === 'stabs' &&
+      !(
+        ctx.isOwnChild(draggable, tile.id) &&
+        data.children.length === 1 &&
+        tile.children.length === 1 &&
+        data.children[0].id === tile.children[0].id
+      )
+    }
+    onDrop={({
+      data,
+      draggable,
+      sourceIndex,
+    }: DropOverlayDropContext<Tiles['stabs'], DropParts>) => {
+      const tabs = $state.snapshot(data) as unknown as Tiles['stabs'];
+      let i = tile.children.findIndex((t) => t.id === tabs.children[0]?.id);
+      if (i < 0 && ctx.isOwnChild(draggable, tile.id)) {
+        i = sourceIndex ?? tile.children.length;
+      }
+      ctx.insertInto<'stabs'>(tile, i < 0 ? tile.children.length : i, tabs);
+    }}
+  >
+    {#snippet children(overlay)}
+      <div
+        data-tabs-content
+        data-over={
+          isOver(overlay.droppable) &&
+          overlay.draggable !== undefined &&
+          ctx.isOwnChild(overlay.draggable, tile.id)
+        }
+        {@attach drop(overlay.droppable)}
+      >
+        {content}
+      </div>
+    {/snippet}
+  </DropOverlay>
 {/snippet}
 
-{#snippet leaf(tile: Tiles['leaf'])}
-  <div data-tabs-content>{tile.name}</div>
+{#snippet stabsEmpty(tile: Tiles['stabs'])}
+  {@render stabsContent(tile, 'No tabs')}
+{/snippet}
+
+{#snippet leaf(tile: Tiles['leaf'], _index: number, parent: Tile | undefined)}
+  {#if parent?.type === 'stabs'}
+    {@render stabsContent(parent, tile.name)}
+  {:else}
+    <div data-tabs-content>{tile.name}</div>
+  {/if}
 {/snippet}
 
 <style>
@@ -327,6 +378,10 @@
       justify-content: center;
       background-color: var(--color-bg);
       border-radius: 15px;
+      &[data-over='true'] {
+        outline: 2px solid var(--color-text);
+        outline-offset: -2px;
+      }
     }
   }
 </style>

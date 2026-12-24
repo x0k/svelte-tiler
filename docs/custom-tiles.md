@@ -59,7 +59,7 @@ For tile drag sources that should remove the dragged child from its parent on dr
 
 ### Sortable tile bars
 
-`createTileSortable` builds a single-list sortable whose items are tile children. It accepts foreign tile payloads through a type guard, removes the source child once, and delegates reordering events to a `@x0k/svelte-dnd/sortable` behavior. `attachTileChild` binds a sortable item's draggable/droppable pair to a DOM node and records the tile drag source info:
+`createTileSortable` builds a single-list sortable whose items are tile children. It accepts foreign tile payloads through a type guard, removes the source child once, and delegates reordering events to a `@x0k/svelte-dnd/sortable` behavior. Its `item()` method records the tile drag source and drop target info for each item, and `dragAndDrop` binds the pair to an element:
 
 ```svelte
 <script lang="ts">
@@ -67,7 +67,7 @@ For tile drag sources that should remove the dragged child from its parent on dr
   import { layoutRectOf } from '@x0k/svelte-dnd/platforms/dom/layout';
   import { moveBehavior } from '@x0k/svelte-dnd/sortable';
   import {
-    attachTileChild,
+    dragAndDrop,
     createTileSortable,
     createTileTypeGuard,
     getTilerContext,
@@ -106,7 +106,7 @@ For tile drag sources that should remove the dragged child from its parent on dr
   )}
   {#each items as item, i (item.id)}
     {const entities = $derived(sortable.item(item))}
-    <div {@attach attachTileChild(ctx, tile, i, entities)}>
+    <div {@attach dragAndDrop(entities)}>
       {tile.titles[i]}
     </div>
   {/each}
@@ -119,4 +119,4 @@ Requirements and lifecycle:
 - The DnD platform used by `createTileSortable` must provide `layoutRectOf` (add `layoutRectOf` from `@x0k/svelte-dnd/platforms/dom/layout` to the platform passed to `createDnd`).
 - Call `createTileSortable` during Svelte component, snippet, or block initialization. It returns an unowned sortable: dispose it with `using` or register it with `own(ctx.dnd, sortable)` as shown above.
 - `createTileTypeGuard(type)` checks the tile discriminator; validate any additional fields in `accepts` if foreign payloads can be untrusted.
-- `attachTileChild` registers the tile child drag source and attaches both `drag` and `drop` for the sortable item.
+- `createTileSortable` registers each item's tile drag source and drop target metadata; attach the returned entity pair with `dragAndDrop`.

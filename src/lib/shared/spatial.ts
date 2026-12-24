@@ -1,3 +1,5 @@
+export const DEFAULT_EDGE_RATIO = 0.1;
+
 export type Direction = 'row' | 'column';
 
 export type EdgePart = 'start' | 'center' | 'end';
@@ -24,8 +26,15 @@ export function getEdgePart(
   return 'center';
 }
 
+export interface RectBounds {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
 export function getRectParts(
-  rect: DOMRect,
+  rect: RectBounds,
   x: number,
   y: number,
   ratio: number

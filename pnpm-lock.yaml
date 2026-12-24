@@ -221,8 +221,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(yaml@2.9.1))(vitest@5.1.2)
       '@x0k/svelte-dnd':
-        specifier: ^0.9.1
-        version: 0.9.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+        specifier: ^0.10.0
+        version: 0.10.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       eslint:
         specifier: ^10.17.0
         version: 10.17.0
@@ -1085,8 +1085,8 @@ packages:
   '@vitest/utils@5.1.2':
     resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
 
-  '@x0k/svelte-dnd@0.9.1':
-    resolution: {integrity: sha512-g8YOoYAJN5WEvLAwZi2LEyMBRRTeelsDN5RNO1Q5JGbjlzZBnXf4T0Ia25fiVcz49LcdDnZGYPiMWAFUHQX06A==}
+  '@x0k/svelte-dnd@0.10.0':
+    resolution: {integrity: sha512-HVJTgSw8cSB12JKIPPaUSSZBuVTnbQ0taV+LISXeLbb8sQ5jmqSOpLUre2PGerYgquf70lHPq0wVMmvhq0jIkA==}
     engines: {node: '>=20.19'}
     peerDependencies:
       svelte: ^5.56.0
@@ -2882,7 +2882,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.1
 
-  '@x0k/svelte-dnd@0.9.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
+  '@x0k/svelte-dnd@0.10.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
     dependencies:
       esm-env: 1.2.2
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)

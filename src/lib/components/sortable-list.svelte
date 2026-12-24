@@ -8,7 +8,7 @@
     createTileSortable,
     type CreateTileSortableOptions,
     type TilePlatform,
-  } from '../dnd.js';
+  } from '../dnd/index.js';
   import type { Tile, TileType, Tiles } from '../model.js';
 
   type Props = CreateTileSortableOptions<T, Item> & {

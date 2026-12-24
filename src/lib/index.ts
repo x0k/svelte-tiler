@@ -1,6 +1,6 @@
 export * from './context.ts';
 export * from './model.js';
-export * from './dnd.ts';
+export * from './dnd/index.js';
 
 export { default as Panel } from './panel.svelte';
 export { default as Tiler } from './tiler.svelte';
