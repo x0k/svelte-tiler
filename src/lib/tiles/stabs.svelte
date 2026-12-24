@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { getContext, setContext, type Snippet } from 'svelte';
+  import { createContext, type Snippet } from 'svelte';
 
   import type { TilerContext } from '#lib/context.js';
   import {
@@ -33,6 +33,26 @@
     empty?: E;
   }
 
+  export function create<B extends string, E extends string>(
+    options: STabsOptions<B, E>
+  ): Tiles['stabs'] {
+    const children: Tile[] = [];
+    const titles: string[] = [];
+    for (const tab of options.tabs) {
+      titles.push(tab[0]);
+      children.push(tab[1]);
+    }
+    return {
+      id: crypto.randomUUID(),
+      type: 'stabs',
+      titles,
+      children,
+      bar: options.bar,
+      selectedTab: options.selectedTab ?? 0,
+      empty: options.empty,
+    };
+  }
+
   interface STabsContext<B extends string = string, E extends string = string> {
     bars: Registry<
       B,
@@ -44,29 +64,15 @@
     >;
   }
 
-  const STABS_CONTEXT_KEY = Symbol('stabs-context-key');
+  const [getContext, setContext] = createContext<STabsContext>();
+
+  export { setContext };
 
   export function setup<B extends string, E extends string>(
     ctx: STabsContext<B, E>
   ) {
-    setContext(STABS_CONTEXT_KEY, ctx);
-    return (options: STabsOptions<B, E>): Tiles['stabs'] => {
-      const children: Tile[] = [];
-      const titles: string[] = [];
-      for (const tab of options.tabs) {
-        titles.push(tab[0]);
-        children.push(tab[1]);
-      }
-      return {
-        id: crypto.randomUUID(),
-        type: 'stabs',
-        titles,
-        children,
-        bar: options.bar,
-        selectedTab: options.selectedTab ?? 0,
-        empty: options.empty,
-      };
-    };
+    setContext(ctx);
+    return create<B, E>;
   }
 
   export function onRemoveChild(
@@ -114,7 +120,7 @@
     parent,
   }: TileProps<'stabs'> = $props();
 
-  const tabsCtx = getContext<STabsContext>(STABS_CONTEXT_KEY);
+  const tabsCtx = getContext();
 
   const bar = $derived(tabsCtx.bars.get(tile.bar));
   const empty = $derived(
