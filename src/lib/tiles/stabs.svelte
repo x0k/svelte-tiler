@@ -17,7 +17,7 @@
         titles: string[];
         selectedTab: number;
         bar: string;
-        empty?: string;
+        content?: string;
       };
     }
     interface TileInsertRequirements {
@@ -25,16 +25,16 @@
     }
   }
 
-  export interface STabsOptions<B extends string, E extends string> {
+  export interface STabsOptions<B extends string, C extends string> {
     tabs: [string, Tile][];
     /** @default 0 */
     selectedTab?: number;
     bar: B;
-    empty?: E;
+    content?: C;
   }
 
-  export function create<B extends string, E extends string>(
-    options: STabsOptions<B, E>
+  export function create<B extends string, C extends string>(
+    options: STabsOptions<B, C>
   ): Tiles['stabs'] {
     const children: Tile[] = [];
     const titles: string[] = [];
@@ -48,31 +48,29 @@
       titles,
       children,
       bar: options.bar,
+      content: options.content,
       selectedTab: options.selectedTab ?? 0,
-      empty: options.empty,
     };
   }
 
-  interface STabsContext<B extends string = string, E extends string = string> {
-    bars: Registry<
-      B,
-      Snippet<[Tiles['stabs'], number, Tile | undefined]> | undefined
-    >;
-    empty?: Registry<
-      E,
-      Snippet<[Tiles['stabs'], number, Tile | undefined]> | undefined
-    >;
+  type ContentSnippet = Snippet<
+    [Snippet<[]>, Tiles['stabs'], Tile | undefined]
+  >;
+
+  interface STabsContext<B extends string = string, C extends string = string> {
+    bars: Registry<B, Snippet<[Tiles['stabs'], Tile | undefined]> | undefined>;
+    content?: Registry<C, ContentSnippet | undefined>;
   }
 
   const [getContext, setContext] = createContext<STabsContext>();
 
   export { setContext };
 
-  export function setup<B extends string, E extends string>(
-    ctx: STabsContext<B, E>
+  export function setup<B extends string, C extends string>(
+    ctx: STabsContext<B, C>
   ) {
     setContext(ctx);
-    return create<B, E>;
+    return create<B, C>;
   }
 
   export function onRemoveChild(
@@ -80,15 +78,17 @@
     tile: Tiles['stabs'],
     i: number
   ) {
-    if (tile.children.length < 2) {
+    const updateSelection = tile.selectedTab >= i;
+    tile.children.splice(i, 1);
+    tile.titles.splice(i, 1);
+    if (tile.children.length === 0) {
+      tile.selectedTab = -1;
       ctx.remove(tile);
       return;
     }
-    if (tile.selectedTab >= i) {
+    if (updateSelection) {
       tile.selectedTab = Math.max(0, tile.selectedTab - 1);
     }
-    tile.children.splice(i, 1);
-    tile.titles.splice(i, 1);
   }
 
   export function onClear(_ctx: TilerContext, tile: Tiles['stabs']) {
@@ -113,26 +113,28 @@
 </script>
 
 <script lang="ts">
-  let {
-    tile = $bindable(),
-    child,
-    index,
-    parent,
-  }: TileProps<'stabs'> = $props();
+  let { tile, child, parent }: TileProps<'stabs'> = $props();
 
   const tabsCtx = getContext();
 
   const bar = $derived(tabsCtx.bars.get(tile.bar));
-  const empty = $derived(
-    (tile.empty !== undefined && tabsCtx.empty?.get(tile.empty)) || undefined
+  const content = $derived(
+    (tile.content !== undefined && tabsCtx.content?.get(tile.content)) ||
+      undefined
   );
 </script>
 
-<div data-stabs>
-  {@render bar?.(tile, index, parent)}
+{#snippet selectedContent()}
   {#if tile.children[tile.selectedTab]}
-    {@render child(tile.selectedTab)}
-  {:else}
-    {@render empty?.(tile, index, parent)}
+    {@render child(tile.children[tile.selectedTab])}
+  {/if}
+{/snippet}
+
+<div data-stabs>
+  {@render bar?.(tile, parent)}
+  {#if content}
+    {@render content(selectedContent, tile, parent)}
+  {:else if tile.children[tile.selectedTab]}
+    {@render child(tile.children[tile.selectedTab])}
   {/if}
 </div>

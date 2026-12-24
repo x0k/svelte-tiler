@@ -64,6 +64,35 @@ describe('stabs example', () => {
     await expect.poll(sortableTabs).toEqual(['Bar', 'Foo', 'Baz']);
   });
 
+  test('shows an insertion marker between sortable tabs while dragging', async () => {
+    const { container } = await render(Stabs);
+    container.classList.add('example');
+
+    const sortableBar = container.querySelector(
+      '[aria-label="Sortable tabs"]'
+    )!;
+    const tabs = sortableBar.querySelectorAll<HTMLElement>('[role="tab"]');
+    const source = tabs[0];
+    const target = tabs[1];
+
+    await userEvent.pointer([
+      { target: source, coords: { x: 20, y: 15 }, keys: '[MouseLeft>]' },
+      { target, coords: { x: 4, y: 15 } },
+    ]);
+    try {
+      await expect
+        .poll(() => target.getAttribute('data-indicator'))
+        .toBe('before');
+      expect(getComputedStyle(target).outlineStyle).toBe('none');
+      expect(getComputedStyle(target, '::after')).toMatchObject({
+        content: '""',
+        width: '2px',
+      });
+    } finally {
+      await userEvent.pointer('[/MouseLeft]');
+    }
+  });
+
   test('moves a tab from the sortable bar to the swap bar', async () => {
     const { container } = await render(Stabs);
     container.classList.add('example');
@@ -216,6 +245,64 @@ describe('stabs example', () => {
 
     await expect.poll(swapTabs).toEqual(['Toto', 'Tata', 'Titi']);
     await expect.poll(() => swapContent.textContent).toBe('Titi');
+  });
+
+  test('keeps a lone tab dropped on its own content', async () => {
+    const { container } = await render(Stabs);
+    container.classList.add('example');
+
+    const sortableBar = container.querySelector(
+      '[aria-label="Sortable tabs"]'
+    )!;
+    const swapBar = container.querySelector('[aria-label="Swap tabs"]')!;
+    const sortableTabs = () =>
+      [...sortableBar.querySelectorAll('[role="tab"]')].map(
+        (tab) => tab.textContent
+      );
+    const content = sortableBar.parentElement!.querySelector<HTMLElement>(
+      '[data-tabs-content]'
+    )!;
+    const trailing = swapBar.querySelector('.tabs-bar-space')!;
+
+    for (let remaining = 2; remaining >= 1; remaining--) {
+      await dragOnto(sortableBar.querySelector('[role="tab"]')!, trailing, {
+        x: 10,
+        y: 10,
+      });
+      await expect
+        .poll(() => sortableBar.querySelectorAll('[role="tab"]').length)
+        .toBe(remaining);
+    }
+    await expect.poll(sortableTabs).toEqual(['Baz']);
+
+    const tab = sortableBar.querySelector<HTMLElement>('[role="tab"]')!;
+    const tabRect = tab.getBoundingClientRect();
+    const contentRect = content.getBoundingClientRect();
+    await userEvent.pointer([
+      {
+        target: tab,
+        coords: {
+          x: tabRect.width / 2,
+          y: tabRect.height / 2,
+        },
+        keys: '[MouseLeft>]',
+      },
+      {
+        target: content,
+        coords: {
+          x: contentRect.width / 2,
+          y: contentRect.height / 2,
+        },
+      },
+    ]);
+    try {
+      await expect.poll(() => content.getAttribute('data-over')).toBe('true');
+    } finally {
+      await userEvent.pointer('[/MouseLeft]');
+    }
+
+    await expect.poll(sortableTabs).toEqual(['Baz']);
+    await expect.poll(() => content.textContent).toBe('Baz');
   });
 
   test('accepts a tab when a bar has no tabs', async () => {

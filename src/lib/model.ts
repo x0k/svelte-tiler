@@ -32,15 +32,10 @@ export type TileInsertData<T extends TileType> = WithOnlyRequired<
 export type TileProps<T extends TileType> = {
   tile: Tiles[T];
   parent: Tile | undefined;
-  index: number;
-  child: Snippet<[number]>;
+  child: Snippet<[Tile]>;
 };
 
-export type TileComponent<T extends TileType> = Component<
-  TileProps<T>,
-  {},
-  'tile'
->;
+export type TileComponent<T extends TileType> = Component<TileProps<T>>;
 
 export type TileArrayProperties<T extends TileType> = {
   [

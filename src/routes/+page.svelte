@@ -389,7 +389,7 @@
   <MaterialIconThemeSvelte />
 {/snippet}
 
-{#snippet leaf(tile: Tiles['leaf'], _: number, p: Tile | undefined)}
+{#snippet leaf(tile: Tiles['leaf'], p: Tile | undefined)}
   {const handleClick = () => {
     if (p?.type === 'tabs') {
       activeTabsId = p.id;

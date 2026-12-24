@@ -2,11 +2,14 @@
   import {
     createDnd,
     dragHandle,
+    drop,
+    isDragged,
+    isOver,
     itemType,
-    resolveTarget,
   } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { layoutRectOf } from '@x0k/svelte-dnd/platforms/dom/layout';
   import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import {
     clickSuppression,
@@ -14,10 +17,19 @@
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import type { HTMLAttributes } from 'svelte/elements';
+  import { moveBehavior } from '@x0k/svelte-dnd/sortable';
+  import type { Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
 
+  import DropOverlay, {
+    type DropOverlayDropContext,
+    type DropParts,
+  } from '#lib/components/drop-overlay.svelte';
+  import SortableList from '#lib/components/sortable-list.svelte';
   import {
+    createTileTargetResolver,
+    createTileTypeGuard,
+    dragAndDrop,
     Panel,
     setTilerContext,
     TilerContext,
@@ -27,9 +39,10 @@
   } from '#lib/index.js';
   import type { Constraint } from '#lib/shared/constraints.js';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
+  import type { Direction } from '#lib/shared/spatial.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';
-  import * as Tabs from '#lib/tiles/tabs.svelte';
+  import * as STabs from '#lib/tiles/stabs.svelte';
 
   import * as tiles from './tiles.js';
 
@@ -54,45 +67,19 @@
     };
   }
   const splitGapPx = 10;
-  const createTabs = Tabs.setup({
-    headers: fromRecord({
-      editorHeader,
+  const createStabs = STabs.setup({
+    bars: fromRecord({
+      editorBar,
     }),
-    actions: fromRecord({
-      editorActions,
+    content: fromRecord({
+      editorContent,
     }),
-    empty: fromRecord({
-      editorIntro,
-    }),
-    applySplit({ parent, type, pivot, adjacent, offset }) {
-      if (parent?.type === 'split' && parent.direction === type) {
-        const index =
-          parent.children.findIndex((c) => c.id === pivot.id) + offset;
-        ctx.insertIntoTile(parent.id, 'split', index, {
-          children: [adjacent],
-          constraints: [defaultConstraints],
-        });
-        return;
-      }
-      const tiles = new Array<Split.SplitTileOptions>(2);
-      tiles[1 - offset] = { tile: pivot, constraints: defaultConstraints };
-      tiles[offset] = { tile: adjacent, constraints: defaultConstraints };
-      ctx.replace(
-        parent && parent.children.length < 2 ? parent : pivot,
-        Split.create({
-          direction: type,
-          children: tiles,
-          gapPx: splitGapPx,
-        })
-      );
-    },
   });
   let layout: Tile = $state(
-    createTabs({
+    createStabs({
       tabs: [],
-      actions: 'editorActions',
-      empty: 'editorIntro',
-      tabHeader: 'editorHeader',
+      bar: 'editorBar',
+      content: 'editorContent',
     })
   );
 
@@ -100,6 +87,7 @@
   const dndPlatform = {
     ...platform,
     prepareGhostClone,
+    layoutRectOf,
     rootElement: () => {
       if (!portalEl) {
         throw new Error('Portal element is not mounted');
@@ -107,9 +95,15 @@
       return portalEl;
     },
   };
+  const ctx: TilerContext = new TilerContext({
+    get dnd() {
+      return dnd;
+    },
+    definitions: { ...tiles, leaf: Leaf, split: Split, stabs: STabs },
+  });
   const dnd = createDnd({
     platform: dndPlatform,
-    resolveTarget,
+    resolveTarget: createTileTargetResolver(ctx),
     itemType: itemType<Tile>(),
     plugins: [
       pointerSensor({
@@ -123,11 +117,49 @@
   $effect(() => () => {
     dnd[Symbol.dispose]();
   });
-  const ctx = new TilerContext({
-    dnd,
-    definitions: { ...tiles, leaf: Leaf, split: Split, tabs: Tabs },
-  });
   setTilerContext(ctx);
+
+  const isStabsTile = createTileTypeGuard('stabs');
+
+  function splitPane(
+    parent: Tile | undefined,
+    pivot: Tiles['stabs'],
+    adjacent: Tiles['stabs'],
+    type: Direction,
+    offset: number
+  ) {
+    if (parent?.type === 'split' && parent.direction === type) {
+      const index =
+        parent.children.findIndex((c) => c.id === pivot.id) + offset;
+      ctx.insertIntoTile(parent.id, 'split', index, {
+        children: [adjacent],
+        constraints: [defaultConstraints],
+      });
+      return;
+    }
+    const splitTiles = new Array<Split.SplitTileOptions>(2);
+    splitTiles[1 - offset] = { tile: pivot, constraints: defaultConstraints };
+    splitTiles[offset] = { tile: adjacent, constraints: defaultConstraints };
+    ctx.replace(
+      parent && parent.children.length < 2 ? parent : pivot,
+      Split.create({
+        direction: type,
+        children: splitTiles,
+        gapPx: splitGapPx,
+      })
+    );
+  }
+
+  function tabItems(tile: Tiles['stabs']) {
+    return tile.children.map((child, i) => ({
+      ...createStabs({
+        bar: 'editorBar',
+        content: 'editorContent',
+        tabs: [[tile.titles[i], child]],
+      }),
+      id: `tab:${child.id}`,
+    }));
+  }
 </script>
 
 <div class="editor" style="--split-gap: {splitGapPx}px;" bind:this={portalEl}>
@@ -177,60 +209,167 @@
   </svg>
 {/snippet}
 
-{#snippet editorHeader(
-  props: HTMLAttributes<HTMLElement>,
-  tile: Tiles['tabs'],
-  i: number,
-  d: TileDraggable
-)}
-  <div {...props}>
-    {@render gripperIcon(d)}
-    <span
-      bind:textContent={
-        () => tile.titles[i],
-        (v) => {
-          tile.titles[i] = v;
-          names.set(tile.children[i].id, v);
-        }
-      }
-      contenteditable
-      spellcheck={false}
-    ></span>
-    <button
-      onclick={(e) => {
-        e.stopPropagation();
-        const id = tile.children[i].id;
-        ctx.removeChildFrom(tile, i);
-        names.delete(id);
-        content.delete(id);
-      }}
+{#snippet editorBar(tile: Tiles['stabs'])}
+  {#if tile.children.length > 0}
+    {const items = $derived(tabItems(tile))}
+    <SortableList
+      {tile}
+      {items}
+      accepts={isStabsTile}
+      behavior={moveBehavior({
+        live: false,
+        onMove({ item, from, to }) {
+          if (from) {
+            ctx.removeChildFrom(tile, from.index);
+          }
+          if (to) {
+            ctx.insertInto(tile, to.index, item);
+          }
+        },
+      })}
     >
-      {@render trashIcon()}
-    </button>
-  </div>
+      {#snippet children(sortable)}
+        {const trailing = $derived(sortable.gap('', items.length))}
+        <div data-tabs-bar>
+          <div data-tabs-list>
+            {#each items as item, i (item.id)}
+              {const entities = $derived(sortable.item(item))}
+              <div
+                data-tabs-header
+                role="tab"
+                tabindex="0"
+                aria-selected={tile.selectedTab === i}
+                data-dragged={isDragged(entities.draggable)}
+                data-over={
+                  !isDragged(entities.draggable) && isOver(entities.droppable)
+                    ? 'true'
+                    : 'false'
+                }
+                onclick={() => (tile.selectedTab = i)}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    tile.selectedTab = i;
+                  }
+                }}
+                {@attach dragAndDrop(entities)}
+              >
+                {@render gripperIcon(entities.draggable)}
+                <span
+                  bind:textContent={
+                    () => tile.titles[i],
+                    (v) => {
+                      tile.titles[i] = v;
+                      names.set(tile.children[i].id, v);
+                    }
+                  }
+                  contenteditable
+                  spellcheck={false}
+                ></span>
+                <button
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    const id = tile.children[i].id;
+                    ctx.removeChildFrom(tile, i);
+                    names.delete(id);
+                    content.delete(id);
+                  }}
+                >
+                  {@render trashIcon()}
+                </button>
+              </div>
+            {/each}
+          </div>
+          <div
+            data-tabs-spacer
+            data-over={isOver(trailing)}
+            {@attach drop(trailing)}
+          ></div>
+          <div data-tabs-actions>
+            {@render editorActions(tile)}
+          </div>
+        </div>
+      {/snippet}
+    </SortableList>
+  {/if}
 {/snippet}
 
-{#snippet editorActions(tile: Tiles['tabs'])}
+{#snippet editorActions(tile: Tiles['stabs'])}
   <button
     class="button"
     onclick={() => {
-      ctx.insertInto<'tabs'>(tile, tile.children.length, createTitledLeaf());
+      ctx.insertInto<'stabs'>(tile, tile.children.length, createTitledLeaf());
     }}
   >
     {@render newFileIcon()}
   </button>
 {/snippet}
 
-{#snippet editorIntro(tile: Tiles['tabs'])}
-  <button
-    class="button"
-    onclick={() => {
-      ctx.insertInto<'tabs'>(tile, 0, createTitledLeaf());
+{#snippet editorContent(
+  renderContent: Snippet,
+  tile: Tiles['stabs'],
+  parent: Tile | undefined
+)}
+  <DropOverlay
+    {tile}
+    accepts={isStabsTile}
+    onDrop={({
+      action: { hpart, vpart },
+      data,
+      source,
+      sourceIndex,
+    }: DropOverlayDropContext<Tiles['stabs'], DropParts>) => {
+      const tabs = $state.snapshot(data) as unknown as Tiles['stabs'];
+      const isCenter = hpart === 'center' && vpart === 'center';
+      if (isCenter) {
+        let i = tile.children.findIndex((t) => t.id === tabs.children[0]?.id);
+        if (i < 0 && source?.parentTileId === tile.id) {
+          i = sourceIndex ?? tile.children.length;
+        }
+        ctx.insertInto<'stabs'>(tile, i < 0 ? tile.children.length : i, tabs);
+      } else {
+        splitPane(
+          parent,
+          tile,
+          tabs,
+          hpart === 'start' || hpart === 'end' ? 'row' : 'column',
+          hpart === 'start'
+            ? 0
+            : hpart === 'end'
+              ? 1
+              : vpart === 'start'
+                ? 0
+                : 1
+        );
+      }
     }}
   >
-    {@render newFileIcon()}
-    New file
-  </button>
+    {#snippet children(overlay)}
+      {const empty = $derived(!tile.children[tile.selectedTab])}
+      <div
+        data-tabs-content
+        data-empty={empty}
+        data-over={isOver(overlay.droppable)}
+        data-hpart={overlay.hpart}
+        data-vpart={overlay.vpart}
+        {@attach drop(overlay.droppable)}
+      >
+        {#if empty}
+          <button
+            class="button"
+            onclick={() => {
+              ctx.insertInto<'stabs'>(tile, 0, createTitledLeaf());
+            }}
+          >
+            {@render newFileIcon()}
+            New file
+          </button>
+        {:else}
+          {@render renderContent()}
+        {/if}
+      </div>
+    {/snippet}
+  </DropOverlay>
 {/snippet}
 
 {#snippet leaf(tile: Tiles['leaf'])}
@@ -270,7 +409,7 @@
       }
     }
 
-    [data-tabs] {
+    [data-stabs] {
       height: 100%;
       width: 100%;
       display: flex;
@@ -306,6 +445,8 @@
       gap: 0.5rem;
     }
     [data-tabs-header] {
+      user-select: none;
+      cursor: pointer;
       flex-shrink: 0;
       display: flex;
       align-items: center;
@@ -315,6 +456,9 @@
       padding: 0.4rem;
       background-color: var(--color-bg);
       border-radius: 10px;
+      &[data-dragged='true'] {
+        cursor: grabbing;
+      }
       > :first-child {
         cursor: move;
       }
@@ -378,9 +522,8 @@
         }
       }
     }
-    [data-tabs-empty] {
-      flex: 1 1 0;
-      display: flex;
+    [data-tabs-content][data-empty='true'] {
+      padding: 0;
       align-items: center;
       justify-content: center;
     }

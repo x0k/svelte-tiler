@@ -2,7 +2,6 @@ import {
   currentPointOf,
   elementOf,
   payloadOf,
-  sourceOf,
   type Draggable,
 } from '@x0k/svelte-dnd';
 
@@ -16,6 +15,7 @@ import {
 import {
   createTileDroppable,
   type TileDraggable,
+  type TileDragSourceInfo,
   type TileDroppable,
   type TileOperation,
   type TilePlatform,
@@ -48,7 +48,6 @@ export interface DropResolveInput<Accepted extends Tile> {
   /** Result of splitting the target rect into a 3x3 grid. */
   readonly parts: DropParts;
   readonly data: Accepted;
-  readonly draggable: TileDraggable;
 }
 
 export type DropResolver<Accepted extends Tile, Action> = (
@@ -61,7 +60,6 @@ export interface DropOverlayState<Action> {
   readonly vpart: EdgePart | undefined;
   readonly point: DropPoint | undefined;
   readonly rect: DropRect | undefined;
-  readonly draggable: TileDraggable | undefined;
   readonly droppable: TileDroppable;
   clear(): void;
 }
@@ -76,7 +74,7 @@ export interface DropGeometry {
 export interface DropOverlayDropContext<Accepted extends Tile, Action> {
   readonly action: Action;
   readonly data: Accepted;
-  readonly draggable: TileDraggable;
+  readonly source: TileDragSourceInfo | undefined;
   readonly op: TileOperation;
   readonly geometry: DropGeometry;
   /** Source child index before removal, when it could be observed. */
@@ -89,7 +87,7 @@ export interface CreateDropOverlayOptions<Accepted extends Tile, Action> {
   /** Stable identity within the context. Defaults to a random UUID. */
   id?: string;
   /** Whether a dragged payload can target this overlay. */
-  accepts: (data: Tile, draggable: TileDraggable) => data is Accepted;
+  accepts: (data: Tile) => data is Accepted;
   /**
    * Resolves the drop action from geometry and payload. Return `undefined`
    * to reject the hit so outer overlays can claim the drop.
@@ -100,14 +98,6 @@ export interface CreateDropOverlayOptions<Accepted extends Tile, Action> {
   edgeRatio?: number;
   /** Local priority within the same tile depth. @default 0 */
   priority?: number;
-  /**
-   * Target tile id consulted when a dragged child is removed from a split
-   * (defaults to `tile.id`). Use the split owner for edge actions.
-   */
-  getTargetTileId?: (
-    action: Action | undefined,
-    op: TileOperation
-  ) => string | undefined;
   /**
    * Remove the dragged tile child from its source parent before `onDrop`.
    * Safe for draggables that already remove their source in `onBeforeDrop`.
@@ -153,7 +143,6 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
   let vpart = $state.raw<EdgePart | undefined>(undefined);
   let point = $state.raw<DropPoint | undefined>(undefined);
   let rect = $state.raw<DropRect | undefined>(undefined);
-  let activeDraggable = $state.raw<TileDraggable | undefined>(undefined);
 
   function clear() {
     action = undefined;
@@ -161,7 +150,6 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
     vpart = undefined;
     point = undefined;
     rect = undefined;
-    activeDraggable = undefined;
   }
 
   function edgeRatio(): number {
@@ -170,9 +158,7 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
 
   function acceptedData(draggable: TileDraggable): Accepted | undefined {
     const data = payloadOf(draggable);
-    return data !== undefined && options.accepts(data, draggable)
-      ? data
-      : undefined;
+    return options.accepts(data) ? data : undefined;
   }
 
   function resolveAction(
@@ -191,8 +177,7 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
 
   function resolveGeometry(
     geometry: DropGeometry,
-    data: Accepted,
-    draggable: TileDraggable
+    data: Accepted
   ): Action | undefined {
     return resolveAction({
       rect: geometry.rect,
@@ -200,21 +185,16 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
       normalized: geometry.normalized,
       parts: geometry.parts,
       data,
-      draggable,
     });
   }
 
-  function resolveAt(
-    op: TileOperation,
-    data: Accepted,
-    draggable: TileDraggable
-  ) {
+  function resolveAt(op: TileOperation, data: Accepted) {
     const geometry = readGeometry(droppable, op, edgeRatio());
     if (!geometry) {
       return undefined;
     }
     return {
-      action: resolveGeometry(geometry, data, draggable),
+      action: resolveGeometry(geometry, data),
       geometry,
     };
   }
@@ -225,7 +205,7 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
       clear();
       return;
     }
-    const resolved = resolveAt(op, data, draggable);
+    const resolved = resolveAt(op, data);
     if (!resolved || resolved.action === undefined) {
       clear();
       return;
@@ -235,19 +215,6 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
     vpart = resolved.geometry.parts.vpart;
     point = resolved.geometry.point;
     rect = resolved.geometry.rect;
-    activeDraggable = draggable;
-  }
-
-  function currentAction(op: TileOperation): Action | undefined {
-    const draggable = sourceOf(op);
-    if (!draggable) {
-      return undefined;
-    }
-    const data = acceptedData(draggable);
-    if (data === undefined) {
-      return undefined;
-    }
-    return resolveAt(op, data, draggable)?.action;
   }
 
   const droppable = createTileDroppable<Accepted>(ctx, {
@@ -256,10 +223,6 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
     get priority() {
       return options.priority ?? 0;
     },
-    getTargetTileId: (op) =>
-      options.getTargetTileId
-        ? options.getTargetTileId(currentAction(op), op)
-        : options.tile.id,
     accepts: (
       draggable
     ): draggable is Draggable<Accepted, Tile, TilePlatform> =>
@@ -278,41 +241,41 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
         return null;
       }
       const geometry = geometryAt(rect, point, edgeRatio());
-      return resolveGeometry(geometry, data, draggable) === undefined
-        ? null
-        : 0;
+      return resolveGeometry(geometry, data) === undefined ? null : 0;
     },
     onEnter: ({ op, draggable }) => updateState(op, draggable),
     onMove: ({ op, draggable }) => updateState(op, draggable),
     onLeave: () => clear(),
     onDrop: ({ data, draggable, op }) => {
-      const resolved = resolveAt(op, data, draggable);
+      const resolved = resolveAt(op, data);
       if (!resolved || resolved.action === undefined) {
         clear();
         return;
       }
       try {
         let sourceIndex = ctx.getTileDragSourceIndex(op);
-        const info = ctx.getTileDragSourceInfo(draggable);
-        if (info) {
+        const source = ctx.getTileDragSourceInfo(draggable);
+        if (source) {
           if (sourceIndex === undefined) {
-            const parent = ctx.getTileById(info.parentTileId);
+            const parent = ctx.getTileById(source.parentTileId);
             const index = parent
-              ? parent.children.findIndex((child) => child.id === info.childId)
+              ? parent.children.findIndex(
+                  (child) => child.id === source.childId
+                )
               : -1;
             if (index >= 0) {
               sourceIndex = index;
             }
           }
           if (options.removeSource !== false) {
-            ctx.removeTileDragSource(op, info);
+            ctx.removeTileDragSource(op, source);
           }
         }
         options.onDrop({
           geometry: resolved.geometry,
           action: resolved.action,
           data,
-          draggable,
+          source,
           op,
           sourceIndex,
         });
@@ -337,9 +300,6 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
     },
     get rect() {
       return rect;
-    },
-    get draggable() {
-      return activeDraggable;
     },
     droppable,
     clear,

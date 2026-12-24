@@ -67,7 +67,9 @@ describe('stabs tile hooks', () => {
     onRemoveChild(removeCtx, tile, 0);
 
     expect(removed).toBe(tile);
-    expect(tile.children).toHaveLength(1);
+    expect(tile.children).toEqual([]);
+    expect(tile.titles).toEqual([]);
+    expect(tile.selectedTab).toBe(-1);
   });
 
   test('clears a root tile via onClear', () => {

@@ -42,8 +42,15 @@ In the same section, export those functions:
 Use the appropriate `TileProps<'myTile'>` typing to receive correctly typed props.
 
 ```ts
-let { tile = $bindable(), child }: TileProps<'myTile'> = $props();
+let { tile, parent, child }: TileProps<'myTile'> = $props();
 ```
+
+- `tile` is not bindable. Tile components are keyed by their `Tile` object
+  identity, so replacing a tile mounts a new component instance and disposes
+  the previous one. Mutate `tile` or use `TilerContext` methods instead.
+- `parent` is the parent tile, or `undefined` for the root tile.
+- `child` renders a child tile and receives the child `Tile`, not an index:
+  `{@render child(tile.children[i])}`.
 
 ## Shared
 
@@ -55,7 +62,9 @@ Drag-and-drop is provided by [`@x0k/svelte-dnd`](https://github.com/x0k/svelte-d
 import type { Draggable } from '@x0k/svelte-dnd';
 ```
 
-For tile drag sources that should remove the dragged child from its parent on drop, use `createTileDraggable` (and `createTileDroppable` for drop targets) from `svelte-tiler`.
+For tile drag sources that should remove the dragged child from its parent on drop, use `createTileDraggable`; `createTileDroppable` records target ownership via `getOwnerTileId` for depth-aware targeting. Removing the dragged child is immediate, while structural normalization (for example clearing an emptied container or collapsing a split) runs when the drag operation finishes. Use `ctx.getTileDragSourceInfo(draggable)` to read the dragged child's `{ parentTileId, childId }`.
+
+For userland grid or custom drop behavior, use the headless `DropOverlay` component (`svelte-tiler/components/drop-overlay.svelte`) or `createDropOverlay`. Its `accepts` predicate receives only the dragged tile payload, while `onDrop` receives `source: TileDragSourceInfo | undefined` and `sourceIndex`.
 
 ### Sortable tile bars
 
