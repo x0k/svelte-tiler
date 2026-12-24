@@ -54,6 +54,7 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
   protected dragSourceInfos = new WeakMap<TileDraggable, TileDragSourceInfo>();
   protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
+  protected removedDragSources = new WeakSet<TileOperation>();
   protected dropOperation: TileOperation | undefined;
 
   readonly dnd: DndType;
@@ -93,6 +94,21 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     draggable: TileDraggable
   ): TileDragSourceInfo | undefined {
     return this.dragSourceInfos.get(draggable);
+  }
+
+  removeTileDragSource(op: TileOperation, info: TileDragSourceInfo) {
+    if (this.removedDragSources.has(op)) {
+      return;
+    }
+    this.removedDragSources.add(op);
+    const parent = this.getTileById(info.parentTileId);
+    if (!parent) {
+      return;
+    }
+    const index = parent.children.findIndex((c) => c.id === info.childId);
+    if (index >= 0) {
+      this.removeChildFrom(parent, index);
+    }
   }
 
   isOwnChild(draggable: TileDraggable, tileId: string): boolean {

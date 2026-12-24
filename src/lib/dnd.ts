@@ -3,14 +3,14 @@ import {
   createDroppable,
   drag,
   drop,
-  operation,
-  own,
+  operations,
   sourceOf,
   type Dnd,
   type Draggable,
   type DragOperation,
   type Droppable,
   type DroppableOptions,
+  type PointerId,
 } from '@x0k/svelte-dnd';
 import {
   createSortableList,
@@ -42,7 +42,8 @@ export type TileOperation = DragOperation<Tile, TilePlatform>;
 
 export interface TileDragSourceInfo {
   parentTileId: string;
-  childIndex: number;
+  /** Stable identity of the dragged child, used to survive index shifts. */
+  childId: string;
 }
 
 /**
@@ -61,7 +62,7 @@ export function attachTileChild(
     const cleanupDrop = drop(droppable)(node);
     const cleanupSource = ctx.registerTileDragSource(draggable, {
       parentTileId: tile.id,
-      childIndex: index,
+      childId: tile.children[index].id,
     });
     return () => {
       cleanupSource();
@@ -71,18 +72,18 @@ export function attachTileChild(
   };
 }
 
-function removeActiveSource(ctx: TilerContext): boolean {
-  const op = operation(ctx.dnd);
+function ensureSourceRemoved(ctx: TilerContext, dragId: PointerId): boolean {
+  const op = operations(ctx.dnd).get(dragId);
   const source = op ? sourceOf(op) : undefined;
   const info = source ? ctx.getTileDragSourceInfo(source) : undefined;
-  if (!info) {
+  if (!op || !info) {
     return false;
   }
-  ctx.removeChildFromTile(info.parentTileId, info.childIndex);
+  ctx.removeTileDragSource(op, info);
   return true;
 }
 
-type SortableDnd = Dnd<Tile, LayoutPlatform<TilePlatform>>;
+type SortableDnd<Plat extends TilePlatform> = Dnd<Tile, LayoutPlatform<Plat>>;
 
 function isTile(value: unknown): value is Tile {
   return (
@@ -98,8 +99,7 @@ function isTile(value: unknown): value is Tile {
 }
 
 export function createTileTypeGuard<T extends TileType>(type: T) {
-  return (value: Tile): value is Tile & Tiles[T] & TileInsertData<T> =>
-    value.type === type;
+  return (value: Tile): value is Tiles[T] => value.type === type;
 }
 
 export interface CreateTileSortableOptions<
@@ -120,17 +120,20 @@ export interface CreateTileSortableOptions<
 }
 
 /**
- * Creates an owned single-list sortable for a tile. Foreign drops remove the
- * active source child and insert the dragged item into this tile when
+ * Creates a single-list sortable for a tile. Foreign drops remove the active
+ * source child (once) and insert the dragged item into this tile when
  * `accepts` matches the dragged payload; all other events are delegated to
- * `behavior`.
+ * `behavior`. Requires a DnD platform with `layoutRectOf` and must be called
+ * during Svelte component, snippet, or block initialization. The returned
+ * sortable is not owned by the DnD context; dispose it with `using` or
+ * register it with `own(ctx.dnd, sortable)`.
  */
 export function createTileSortable<
   T extends TileType,
   Item extends Tiles[T] & Tile,
-  DndType extends SortableDnd,
+  Plat extends TilePlatform,
 >(
-  ctx: TilerContext<DndType>,
+  ctx: TilerContext<SortableDnd<Plat>>,
   {
     getTile,
     items,
@@ -138,19 +141,19 @@ export function createTileSortable<
     accepts,
     axis = 'x',
   }: CreateTileSortableOptions<T, Item>
-): SortableList<Item, '', Tile, TilePlatform> {
+): SortableList<Item, '', Tile, Plat> {
   const config = sortableConfig<Item>({
     axis,
     items,
     // The sortable config receives untrusted foreign payloads; validate the
-    // tile shape before applying the tile-specific `accepts` guard.
+    // basic tile shape before applying the tile-specific `accepts` guard.
     accepts: (data) => isTile(data) && accepts(data),
     onEvent(event, context) {
       if (event.phase === 'drop' && event.source.kind === 'foreign') {
         if (
           event.target &&
           accepts(event.source.item) &&
-          removeActiveSource(ctx)
+          ensureSourceRemoved(ctx, event.dragId)
         ) {
           ctx.insertInto<T>(getTile(), event.target.index, event.source.item);
         }
@@ -159,10 +162,7 @@ export function createTileSortable<
       behavior(event, context);
     },
   });
-  return own(
-    ctx.dnd,
-    createSortableList<Item, Tile, TilePlatform>(ctx.dnd, config)
-  );
+  return createSortableList<Item, Tile, Plat>(ctx.dnd, config);
 }
 
 export interface CreateTileDraggableOptions {
@@ -172,14 +172,15 @@ export interface CreateTileDraggableOptions {
   data: () => Tile;
   /** Id of the tile the dragged child currently belongs to. */
   parentTileId: string;
-  /** Index of the dragged child within `parentTileId`. */
-  childIndex: number;
+  /** Stable identity of the dragged child, used to survive index shifts. */
+  childId: string;
 }
 
 /**
  * Creates a draggable for a tile child. On a successful drop the child is
- * removed from its parent tile (`removeChildFromTile`) before the target's
- * `onDrop` runs, mirroring the previous `TileDragSource` behavior.
+ * removed from its parent tile before the target's `onDrop` runs, mirroring
+ * the previous `TileDragSource` behavior. The child is located by `childId`
+ * so list shifts cannot remove the wrong sibling.
  */
 export function createTileDraggable(
   ctx: TilerContext,
@@ -190,14 +191,11 @@ export function createTileDraggable(
     data: options.data,
     onBeforeDrop: ({ op }) => {
       ctx.withDropOperation(op, () => {
-        ctx.removeChildFromTile(options.parentTileId, options.childIndex);
+        ctx.removeTileDragSource(op, options);
       });
     },
   });
-  ctx.registerTileDragSource(entity, {
-    parentTileId: options.parentTileId,
-    childIndex: options.childIndex,
-  });
+  ctx.registerTileDragSource(entity, options);
   return entity;
 }
 

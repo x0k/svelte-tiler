@@ -43,6 +43,27 @@ describe('stabs example', () => {
       .toEqual(['Titi', 'Toto', 'Tata']);
   });
 
+  test('reorders tabs within the sortable bar', async () => {
+    const { container } = await render(Stabs);
+    container.classList.add('example');
+
+    const sortableBar = container.querySelector(
+      '[aria-label="Sortable tabs"]'
+    )!;
+    const sortableTabs = () =>
+      [...sortableBar.querySelectorAll('[role="tab"]')].map(
+        (tab) => tab.textContent
+      );
+    expect(sortableTabs()).toEqual(['Foo', 'Bar', 'Baz']);
+
+    await userEvent.dragAndDrop(
+      sortableBar.querySelector('[role="tab"]')!,
+      sortableBar.querySelectorAll('[role="tab"]')[1]
+    );
+
+    await expect.poll(sortableTabs).toEqual(['Bar', 'Foo', 'Baz']);
+  });
+
   test('moves a tab from the sortable bar to the swap bar', async () => {
     const { container } = await render(Stabs);
     container.classList.add('example');

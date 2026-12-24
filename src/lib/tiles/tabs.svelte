@@ -248,8 +248,26 @@
     }
   }
 
-  // Non-reactive identity cache: the $state fields carry the reactivity.
+  // Non-reactive identity caches: the $state fields carry the reactivity.
   const segmentedStates = new Map<string, SegmentedState>();
+  // Tab drop logic needs the dragged tab's original index after `onBeforeDrop`
+  // has removed it from `tile.children`.
+  const sourceIndices = new WeakMap<TileDraggable, number>();
+
+  function createTabDraggable(
+    t: Tile,
+    index: number,
+    payload: Tiles['tabs']
+  ): TileDraggable {
+    const draggable = createTileDraggable(ctx, {
+      id: tabDraggableId(t.id),
+      parentTileId: tile.id,
+      childId: t.id,
+      data: () => payload,
+    });
+    sourceIndices.set(draggable, index);
+    return draggable;
+  }
 
   function segmentedState(id: string): SegmentedState {
     let state = segmentedStates.get(id);
@@ -337,8 +355,7 @@
           ownTile.headersDirection !== 'none'
             ? (ownTile.headersDirection === 'row' ? hpart : vpart) === 'end'
             : ctx.isOwnChild(draggable, ownTile.id) &&
-              (ctx.getTileDragSourceInfo(draggable)?.childIndex ?? Infinity) <=
-                i
+              (sourceIndices.get(draggable) ?? Infinity) <= i
         ) {
           i++;
         }
@@ -386,7 +403,7 @@
         if (isCenter) {
           let i = ownTile.children.findIndex((t) => t.id === draggedId);
           if (i < 0 && ctx.isOwnChild(draggable, ownTile.id)) {
-            i = ctx.getTileDragSourceInfo(draggable)!.childIndex;
+            i = sourceIndices.get(draggable) ?? ownTile.children.length;
           }
           ctx.insertInto<'tabs'>(
             ownTile,
@@ -447,14 +464,7 @@
               selectedTab: 0,
             })
           )}
-          {const draggable = $derived(
-            createTileDraggable(ctx, {
-              id: tabDraggableId(t.id),
-              parentTileId: tile.id,
-              childIndex: i,
-              data: () => payload,
-            })
-          )}
+          {const draggable = $derived(createTabDraggable(t, i, payload))}
           {const tabTarget = $derived(createSegmentedTabDroppable(t.id, i))}
           {const props = $derived({
             [DROPPABLE_ATTACHMENT_KEY]: drop(tabTarget.droppable),

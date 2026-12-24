@@ -143,7 +143,7 @@ import { createTileDraggable, createTileDroppable } from 'svelte-tiler';
 const draggable = createTileDraggable(ctx, {
   id: t.id,
   parentTileId: tile.id,
-  childIndex: i,
+  childId: t.id,
   data: () => payload,
 });
 

@@ -5,6 +5,7 @@
     isDragged,
     isOver,
     itemType,
+    own,
     resolveTarget,
   } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
@@ -123,22 +124,25 @@
 
 {#snippet sortableBar(tile: Tiles['stabs'])}
   {const items = $derived(tabItems(tile, 'sortable'))}
-  {const sortable = createTileSortable(ctx, {
-    getTile: () => tile,
-    items: () => items,
-    accepts: isStabsTile,
-    behavior: moveBehavior({
-      live: false,
-      onMove({ item, from, to }) {
-        if (from) {
-          ctx.removeChildFrom(tile, from.index);
-        }
-        if (to) {
-          ctx.insertInto(tile, to.index, item);
-        }
-      },
-    }),
-  })}
+  {const sortable = own(
+    ctx.dnd,
+    createTileSortable(ctx, {
+      getTile: () => tile,
+      items: () => items,
+      accepts: isStabsTile,
+      behavior: moveBehavior({
+        live: false,
+        onMove({ item, from, to }) {
+          if (from) {
+            ctx.removeChildFrom(tile, from.index);
+          }
+          if (to) {
+            ctx.insertInto(tile, to.index, item);
+          }
+        },
+      }),
+    })
+  )}
   {const trailing = $derived(sortable.gap('', items.length))}
   <div class="tabs-bar" aria-label="Sortable tabs">
     {#each items as item, i (item.id)}
@@ -177,20 +181,23 @@
 
 {#snippet swapBar(tile: Tiles['stabs'])}
   {const items = $derived(tabItems(tile, 'swap'))}
-  {const sortable = createTileSortable(ctx, {
-    getTile: () => tile,
-    items: () => items,
-    accepts: isStabsTile,
-    behavior: swapBehavior({
-      onSwap({ item, from, target, to }) {
-        tile.children[from.index] = target.children[0];
-        tile.children[to.index] = item.children[0];
-        tile.titles[from.index] = target.titles[0];
-        tile.titles[to.index] = item.titles[0];
-        tile.selectedTab = to.index;
-      },
-    }),
-  })}
+  {const sortable = own(
+    ctx.dnd,
+    createTileSortable(ctx, {
+      getTile: () => tile,
+      items: () => items,
+      accepts: isStabsTile,
+      behavior: swapBehavior({
+        onSwap({ item, from, target, to }) {
+          tile.children[from.index] = target.children[0];
+          tile.children[to.index] = item.children[0];
+          tile.titles[from.index] = target.titles[0];
+          tile.titles[to.index] = item.titles[0];
+          tile.selectedTab = to.index;
+        },
+      }),
+    })
+  )}
   {const trailing = $derived(sortable.gap('', items.length))}
   <div class="tabs-bar" aria-label="Swap tabs">
     {#each items as item, i (item.id)}
