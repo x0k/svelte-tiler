@@ -11,6 +11,9 @@
     type Tiles,
   } from '#lib/model.js';
   import type { Registry } from '#lib/shared/registry.js';
+  import { type Direction, DEFAULT_EDGE_RATIO } from '#lib/shared/spatial.js';
+
+  export { DEFAULT_EDGE_RATIO };
 
   export type HeadersDirection = Direction | 'none';
 
@@ -47,7 +50,6 @@
     empty?: E;
   }
 
-  export const DEFAULT_EDGE_RATIO = 0.1;
   export const DROPPABLE_ATTACHMENT_KEY = createAttachmentKey();
   export const DRAGGABLE_ATTACHMENT_KEY = createAttachmentKey();
 
@@ -161,19 +163,18 @@
 
   import { getTilerContext } from '#lib/context.js';
   import {
+    createDropOverlay,
     createTileDraggable,
     createTileDroppable,
+    type DropOverlayDropContext,
+    type DropParts,
     type TileDraggable,
     type TileDroppable,
     type TileOperation,
     type TilePlatform,
-  } from '#lib/dnd.js';
+  } from '#lib/dnd/index.js';
   import type { TileInsertData, TileProps } from '#lib/model.js';
-  import {
-    getRectParts,
-    type Direction,
-    type EdgePart,
-  } from '#lib/shared/spatial.js';
+  import { getRectParts, type EdgePart } from '#lib/shared/spatial.js';
 
   let { tile = $bindable(), parent, child }: TileProps<'tabs'> = $props();
 
@@ -192,7 +193,6 @@
   // Scope entity ids to this component instance so multiple mounted views of
   // the same tile don't replace each other's registrations.
   const instanceId = $props.id();
-  const contentDroppableId = `tabs:${instanceId}:content`;
   const spacerDroppableId = `tabs:${instanceId}:spacer`;
   const tabDroppableId = (childId: string) =>
     `tabs:${instanceId}:tab:${childId}`;
@@ -213,16 +213,13 @@
   const empty = $derived(
     (tile.empty !== undefined && tabsCtx?.empty?.get(tile.empty)) || undefined
   );
-  const edgeRatio = $derived(
-    tabsCtx?.applySplit ? (ownTile.edgeRatio ?? DEFAULT_EDGE_RATIO) : 0
-  );
 
-  function acceptsTabs(
+  function acceptsTabsData(
+    data: Tile,
     draggable: TileDraggable
-  ): draggable is Draggable<Tiles['tabs'], Tile, TilePlatform> {
-    const data = payloadOf(draggable);
+  ): data is Tiles['tabs'] {
     return (
-      data?.type === 'tabs' &&
+      data.type === 'tabs' &&
       !(
         ctx.isOwnChild(draggable, ownTile.id) &&
         data.children.length === 1 &&
@@ -230,6 +227,13 @@
         data.children[0].id === ownTile.children[0].id
       )
     );
+  }
+
+  function acceptsTabs(
+    draggable: TileDraggable
+  ): draggable is Draggable<Tiles['tabs'], Tile, TilePlatform> {
+    const data = payloadOf(draggable);
+    return data !== undefined && acceptsTabsData(data, draggable);
   }
 
   function snapshotTabs(data: Tiles['tabs']): Tiles['tabs'] {
@@ -240,10 +244,6 @@
     hpart = $state.raw<EdgePart | undefined>(undefined);
     vpart = $state.raw<EdgePart | undefined>(undefined);
 
-    get isCenter() {
-      return this.hpart === 'center' && this.vpart === 'center';
-    }
-
     clear() {
       this.hpart = undefined;
       this.vpart = undefined;
@@ -252,23 +252,14 @@
 
   // Non-reactive identity caches: the $state fields carry the reactivity.
   const segmentedStates = new Map<string, SegmentedState>();
-  // Tab drop logic needs the dragged tab's original index after `onBeforeDrop`
-  // has removed it from `tile.children`.
-  const sourceIndices = new WeakMap<TileDraggable, number>();
 
-  function createTabDraggable(
-    t: Tile,
-    index: number,
-    payload: Tiles['tabs']
-  ): TileDraggable {
-    const draggable = createTileDraggable(ctx, {
+  function createTabDraggable(t: Tile, payload: Tiles['tabs']): TileDraggable {
+    return createTileDraggable(ctx, {
       id: tabDraggableId(t.id),
       parentTileId: tile.id,
       childId: t.id,
       data: () => payload,
     });
-    sourceIndices.set(draggable, index);
-    return draggable;
   }
 
   function segmentedState(id: string): SegmentedState {
@@ -283,7 +274,7 @@
   // Drop states and entities of removed children would otherwise accumulate
   // for the whole lifetime of this component.
   $effect(() => {
-    const validDroppables = new Set([contentDroppableId]);
+    const validDroppables = new Set<string>();
     for (const c of ownTile.children) {
       validDroppables.add(tabDroppableId(c.id));
     }
@@ -319,6 +310,7 @@
   function createSimpleTabsDroppable() {
     return createTileDroppable<Tiles['tabs']>(ctx, {
       id: spacerDroppableId,
+      getOwnerTileId: () => ownTile.id,
       accepts: acceptsTabs,
       getTargetTileId: () => ownTile.id,
       onDrop({ data }) {
@@ -337,6 +329,7 @@
     const ratio = ownTile.headersDirection === 'none' ? 0 : 0.5;
     const droppable = createTileDroppable<Tiles['tabs']>(ctx, {
       id,
+      getOwnerTileId: () => ownTile.id,
       accepts: acceptsTabs,
       getTargetTileId: () => ownTile.id,
       onEnter: ({ droppable, op }) =>
@@ -357,7 +350,7 @@
           ownTile.headersDirection !== 'none'
             ? (ownTile.headersDirection === 'row' ? hpart : vpart) === 'end'
             : ctx.isOwnChild(draggable, ownTile.id) &&
-              (sourceIndices.get(draggable) ?? Infinity) <= i
+              (ctx.getTileDragSourceIndex(op) ?? Infinity) <= i
         ) {
           i++;
         }
@@ -367,71 +360,59 @@
     return { droppable, state };
   }
 
-  function createSegmentedContentDroppable() {
-    const id = contentDroppableId;
-    const state = segmentedState(id);
-    // Assigned synchronously below; the callbacks only run during a drag.
-    let droppable!: TileDroppable;
-    droppable = createTileDroppable<Tiles['tabs']>(ctx, {
-      id,
-      accepts: acceptsTabs,
-      // Consulted from `onBeforeDrop` (via split's `onRemoveChild`), before
-      // the source is removed — recompute from the operation's current point.
-      getTargetTileId: (op) => {
-        const parts = partsAt(droppable, op, edgeRatio);
-        const isCenter = parts
-          ? parts.hpart === 'center' && parts.vpart === 'center'
-          : state.isCenter;
-        return isCenter ? ownTile.id : ownParent?.id;
-      },
-      onEnter: ({ droppable, op }) =>
-        updateSegmentedState(state, droppable, op, edgeRatio),
-      onLeave: () => state.clear(),
-      onMove: ({ droppable, op }) =>
-        updateSegmentedState(state, droppable, op, edgeRatio),
-      onDrop({ data, draggable, droppable, op }) {
-        const tabs = snapshotTabs(data);
-        const parts =
-          partsAt(droppable, op, edgeRatio) ??
-          (state.hpart !== undefined && state.vpart !== undefined
-            ? { hpart: state.hpart, vpart: state.vpart }
-            : undefined);
-        if (!parts) {
-          return;
+  const contentOverlay = createDropOverlay<Tiles['tabs'], DropParts>(ctx, {
+    get tile() {
+      return ownTile;
+    },
+    id: `tabs:${instanceId}:content`,
+    accepts: acceptsTabsData,
+    get edgeRatio() {
+      return tabsCtx?.applySplit
+        ? (ownTile.edgeRatio ?? DEFAULT_EDGE_RATIO)
+        : 0;
+    },
+    // Consulted from `onBeforeDrop` (via split's `onRemoveChild`), before
+    // the source is removed — recompute from the operation's current point.
+    getTargetTileId: (action: DropParts | undefined) =>
+      action?.hpart === 'center' && action.vpart === 'center'
+        ? ownTile.id
+        : ownParent?.id,
+    onDrop({
+      action: { hpart, vpart },
+      data,
+      draggable,
+      sourceIndex,
+    }: DropOverlayDropContext<Tiles['tabs'], DropParts>) {
+      const tabs = snapshotTabs(data);
+      const isCenter = hpart === 'center' && vpart === 'center';
+      if (isCenter) {
+        let i = ownTile.children.findIndex((t) => t.id === tabs.children[0].id);
+        if (i < 0 && ctx.isOwnChild(draggable, ownTile.id)) {
+          i = sourceIndex ?? ownTile.children.length;
         }
-        const { hpart, vpart } = parts;
-        const isCenter = hpart === 'center' && vpart === 'center';
-        const draggedId = tabs.children[0].id;
-        if (isCenter) {
-          let i = ownTile.children.findIndex((t) => t.id === draggedId);
-          if (i < 0 && ctx.isOwnChild(draggable, ownTile.id)) {
-            i = sourceIndices.get(draggable) ?? ownTile.children.length;
-          }
-          ctx.insertInto<'tabs'>(
-            ownTile,
-            i < 0 ? ownTile.children.length : i,
-            tabs
-          );
-        } else if (tabsCtx?.applySplit) {
-          tabsCtx.applySplit({
-            parent: ownParent,
-            type: hpart === 'start' || hpart === 'end' ? 'row' : 'column',
-            pivot: ownTile,
-            adjacent: tabs,
-            offset:
-              hpart === 'start'
-                ? 0
-                : hpart === 'end'
-                  ? 1
-                  : vpart === 'start'
-                    ? 0
-                    : 1,
-          });
-        }
-      },
-    });
-    return { droppable, state };
-  }
+        ctx.insertInto<'tabs'>(
+          ownTile,
+          i < 0 ? ownTile.children.length : i,
+          tabs
+        );
+      } else if (tabsCtx?.applySplit) {
+        tabsCtx.applySplit({
+          parent: ownParent,
+          type: hpart === 'start' || hpart === 'end' ? 'row' : 'column',
+          pivot: ownTile,
+          adjacent: tabs,
+          offset:
+            hpart === 'start'
+              ? 0
+              : hpart === 'end'
+                ? 1
+                : vpart === 'start'
+                  ? 0
+                  : 1,
+        });
+      }
+    },
+  });
 
   function handleKeydown(e: KeyboardEvent & { currentTarget: HTMLElement }) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -441,7 +422,6 @@
   }
 
   const droppableSpacer = $derived(createSimpleTabsDroppable());
-  const contentTarget = $derived(createSegmentedContentDroppable());
 </script>
 
 {#snippet defaultTabHeader(
@@ -466,7 +446,7 @@
               selectedTab: 0,
             })
           )}
-          {const draggable = $derived(createTabDraggable(t, i, payload))}
+          {const draggable = $derived(createTabDraggable(t, payload))}
           {const tabTarget = $derived(createSegmentedTabDroppable(t.id, i))}
           {const props = $derived({
             [DROPPABLE_ATTACHMENT_KEY]: drop(tabTarget.droppable),
@@ -506,20 +486,20 @@
     </div>
     <div
       data-tabs-content
-      {@attach drop(contentTarget.droppable)}
-      data-over={isOver(contentTarget.droppable)}
-      data-hpart={contentTarget.state.hpart}
-      data-vpart={contentTarget.state.vpart}
+      {@attach drop(contentOverlay.droppable)}
+      data-over={isOver(contentOverlay.droppable)}
+      data-hpart={contentOverlay.hpart}
+      data-vpart={contentOverlay.vpart}
     >
       {@render child(tile.selectedTab)}
     </div>
   {:else}
     <div
       data-tabs-empty
-      {@attach drop(contentTarget.droppable)}
-      data-over={isOver(contentTarget.droppable)}
-      data-hpart={contentTarget.state.hpart}
-      data-vpart={contentTarget.state.vpart}
+      {@attach drop(contentOverlay.droppable)}
+      data-over={isOver(contentOverlay.droppable)}
+      data-hpart={contentOverlay.hpart}
+      data-vpart={contentOverlay.vpart}
     >
       {@render empty?.(tile)}
     </div>

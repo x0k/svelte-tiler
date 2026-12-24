@@ -189,19 +189,26 @@ Example:
 
 ```svelte
 <script lang="ts">
-  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import { createDnd, itemType } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import {
     Panel,
+    createTileTargetResolver,
     TilerContext,
     setTilerContext,
     type Tile,
   } from 'svelte-tiler';
 
+  const ctx: TilerContext = new TilerContext({
+    get dnd() {
+      return dnd;
+    },
+    definitions: {/* your tiles */},
+  });
   const dnd = createDnd({
     platform,
-    resolveTarget,
+    resolveTarget: createTileTargetResolver(ctx),
     itemType: itemType<Tile>(),
     plugins: [pointerSensor()],
   });
@@ -209,16 +216,16 @@ Example:
     dnd[Symbol.dispose]();
   });
 
-  const ctx = new TilerContext({
-    dnd,
-    definitions: {/* your tiles */},
-  });
-
   setTilerContext(ctx);
 </script>
 
 <Panel bind:layout />
 ```
+
+`createTileTargetResolver(ctx)` ranks tile droppables by tile depth, then local
+priority, then geometry. `TilerContext` reads its options lazily, so `ctx` can
+be created before `dnd` and the resolver receives it directly.
+`@x0k/svelte-dnd`'s `resolveTarget` ignores tile depth.
 
 The `dnd` option is required: `Tiler`/`TilerContext` do not create one for you. Add plugins such as the cloned-element ghost when creating it:
 

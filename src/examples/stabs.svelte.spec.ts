@@ -164,6 +164,60 @@ describe('stabs example', () => {
     await expect.poll(swapTabs).toEqual(['Toto', 'Tata', 'Titi', 'Foo']);
   });
 
+  test('inserts a tab dropped on content into the current tile', async () => {
+    const { container } = await render(Stabs);
+    container.classList.add('example');
+
+    const sortableBar = container.querySelector(
+      '[aria-label="Sortable tabs"]'
+    )!;
+    const swapBar = container.querySelector('[aria-label="Swap tabs"]')!;
+    const sortableTabs = () =>
+      [...sortableBar.querySelectorAll('[role="tab"]')].map(
+        (tab) => tab.textContent
+      );
+    const swapTabs = () =>
+      [...swapBar.querySelectorAll('[role="tab"]')].map(
+        (tab) => tab.textContent
+      );
+    const swapContent = swapBar.parentElement!.querySelector<HTMLElement>(
+      '[data-tabs-content]'
+    )!;
+    const rect = swapContent.getBoundingClientRect();
+
+    await dragOnto(sortableBar.querySelector('[role="tab"]')!, swapContent, {
+      x: rect.width / 2,
+      y: rect.height / 2,
+    });
+
+    await expect.poll(sortableTabs).toEqual(['Bar', 'Baz']);
+    await expect.poll(swapTabs).toEqual(['Toto', 'Tata', 'Titi', 'Foo']);
+    await expect.poll(() => swapContent.textContent).toBe('Foo');
+  });
+
+  test('selects a tab dropped on its own content', async () => {
+    const { container } = await render(Stabs);
+    container.classList.add('example');
+
+    const swapBar = container.querySelector('[aria-label="Swap tabs"]')!;
+    const swapTabs = () =>
+      [...swapBar.querySelectorAll('[role="tab"]')].map(
+        (tab) => tab.textContent
+      );
+    const swapContent = swapBar.parentElement!.querySelector<HTMLElement>(
+      '[data-tabs-content]'
+    )!;
+    const rect = swapContent.getBoundingClientRect();
+
+    await dragOnto(swapBar.querySelectorAll('[role="tab"]')[2]!, swapContent, {
+      x: rect.width / 2,
+      y: rect.height / 2,
+    });
+
+    await expect.poll(swapTabs).toEqual(['Toto', 'Tata', 'Titi']);
+    await expect.poll(() => swapContent.textContent).toBe('Titi');
+  });
+
   test('accepts a tab when a bar has no tabs', async () => {
     const { container } = await render(Stabs);
     container.classList.add('example');

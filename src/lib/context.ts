@@ -8,7 +8,7 @@ import type {
   TileDropTargetInfo,
   TileDroppable,
   TileOperation,
-} from './dnd.ts';
+} from './dnd/index.js';
 import type {
   Tile,
   TileComponent,
@@ -44,24 +44,27 @@ export interface TilerContextOptions<DndType extends TileDnd = TileDnd> {
 }
 
 export class TilerContext<DndType extends TileDnd = TileDnd> {
-  protected definitions: TileDefinitions;
-
   protected registry = new FinalizationRegistry<string>((id) => {
     this.tiles.delete(id);
   });
   protected tiles = new SvelteMap<string, WeakRef<Tile>>();
   protected parents = new WeakMap<Tile, Tile>();
+  protected depths = new WeakMap<Tile, number>();
   protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
   protected dragSourceInfos = new WeakMap<TileDraggable, TileDragSourceInfo>();
   protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
   protected removedDragSources = new WeakSet<TileOperation>();
+  protected dragSourceIndices = new WeakMap<TileOperation, number>();
   protected dropOperation: TileOperation | undefined;
 
-  readonly dnd: DndType;
+  constructor(protected readonly options: TilerContextOptions<DndType>) {}
 
-  constructor(options: TilerContextOptions<DndType>) {
-    this.definitions = options.definitions;
-    this.dnd = options.dnd;
+  protected get definitions(): TileDefinitions {
+    return this.options.definitions;
+  }
+
+  get dnd(): DndType {
+    return this.options.dnd;
   }
 
   /**
@@ -85,9 +88,6 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
 
   registerTileDragSource(draggable: TileDraggable, info: TileDragSourceInfo) {
     this.dragSourceInfos.set(draggable, info);
-    return () => {
-      this.dragSourceInfos.delete(draggable);
-    };
   }
 
   getTileDragSourceInfo(
@@ -107,8 +107,14 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     }
     const index = parent.children.findIndex((c) => c.id === info.childId);
     if (index >= 0) {
+      this.dragSourceIndices.set(op, index);
       this.removeChildFrom(parent, index);
     }
+  }
+
+  /** Original child index removed from its parent for this operation. */
+  getTileDragSourceIndex(op: TileOperation): number | undefined {
+    return this.dragSourceIndices.get(op);
   }
 
   isOwnChild(draggable: TileDraggable, tileId: string): boolean {
@@ -127,10 +133,12 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
 
   registerTile(
     tile: Tile,
-    parent: Tile | ((tile: Tile) => void)
+    parent: Tile | ((tile: Tile) => void),
+    depth: number
   ): (() => void) | void {
     this.tiles.set(tile.id, new WeakRef(tile));
     this.registry.register(tile, tile.id);
+    this.depths.set(tile, depth);
     if (typeof parent === 'function') {
       this.parents.delete(tile);
       this.replacers.set(tile, parent);
@@ -142,6 +150,19 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
 
   getTileById(tileId: string) {
     return this.tiles.get(tileId)?.deref();
+  }
+
+  /**
+   * Depth of a tile in the layout tree (root tiles are depth `0`).
+   * Populated by `Render`, which passes `depth` down the tree.
+   */
+  getTileDepth(tileId: string): number {
+    const tile = this.getTileByIdOrThrow(tileId);
+    const depth = this.depths.get(tile);
+    if (depth === undefined) {
+      throw new Error(`Tile "${tileId}" is not registered with a depth`);
+    }
+    return depth;
   }
 
   getTileComponent(tile: Tile) {
