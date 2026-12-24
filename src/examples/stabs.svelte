@@ -108,12 +108,13 @@
   const isStabsTile = createTileTypeGuard('stabs');
 
   function tabItems(tile: Tiles['stabs'], bar: keyof typeof bars) {
-    return tile.children.map((child, i) =>
-      createTabs({
+    return tile.children.map((child, i) => ({
+      ...createTabs({
         bar,
         tabs: [[tile.titles[i], child]],
-      })
-    );
+      }),
+      id: `tab:${child.id}`,
+    }));
   }
 
   function tabAttributes(
