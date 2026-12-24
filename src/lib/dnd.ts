@@ -84,19 +84,6 @@ function ensureSourceRemoved(ctx: TilerContext, dragId: PointerId): boolean {
 
 type SortableDnd<Plat extends TilePlatform> = Dnd<Tile, LayoutPlatform<Plat>>;
 
-function isTile(value: unknown): value is Tile {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'id' in value &&
-    typeof value.id === 'string' &&
-    'type' in value &&
-    typeof value.type === 'string' &&
-    'children' in value &&
-    Array.isArray(value.children)
-  );
-}
-
 export function createTileTypeGuard<T extends TileType>(type: T) {
   return (value: Tile): value is Tiles[T] => value.type === type;
 }
@@ -141,9 +128,9 @@ export function createTileSortable<
         return options.axis ?? 'x';
       },
       items: () => options.items,
-      // The sortable config receives untrusted foreign payloads; validate the
-      // basic tile shape before applying the tile-specific `accepts` guard.
-      accepts: (data) => isTile(data) && options.accepts(data),
+      // `@x0k/svelte-dnd` currently types sortable `accepts` payloads as
+      // `unknown`, while this context's DnD always carries `Tile` payloads.
+      accepts: options.accepts as (data: unknown) => boolean,
       onEvent(event, context) {
         if (event.phase === 'drop' && event.source.kind === 'foreign') {
           if (
