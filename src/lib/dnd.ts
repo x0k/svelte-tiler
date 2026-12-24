@@ -17,7 +17,6 @@ import {
   sortableConfig,
   type LayoutPlatform,
   type SortableBehavior,
-  type SortableList,
 } from '@x0k/svelte-dnd/sortable';
 
 import type { TilerContext } from './context.ts';
@@ -85,19 +84,6 @@ function ensureSourceRemoved(ctx: TilerContext, dragId: PointerId): boolean {
 
 type SortableDnd<Plat extends TilePlatform> = Dnd<Tile, LayoutPlatform<Plat>>;
 
-function isTile(value: unknown): value is Tile {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'id' in value &&
-    typeof value.id === 'string' &&
-    'type' in value &&
-    typeof value.type === 'string' &&
-    'children' in value &&
-    Array.isArray(value.children)
-  );
-}
-
 export function createTileTypeGuard<T extends TileType>(type: T) {
   return (value: Tile): value is Tiles[T] => value.type === type;
 }
@@ -106,15 +92,14 @@ export interface CreateTileSortableOptions<
   T extends TileType,
   Item extends Tiles[T] & Tile,
 > {
-  getTile: () => Tiles[T] & { readonly type: T };
-  items: () => readonly Item[];
+  tile: Tiles[T] & { readonly type: T };
+  items: readonly Item[];
   behavior: SortableBehavior<Item, ''>;
   /**
    * Tile-specific rule deciding whether a foreign dragged tile can be
-   * inserted into this tile. Should narrow accepted payloads to the shape
-   * expected by the tile's `onInsert`.
+   * inserted into this tile.
    */
-  accepts: (data: Tile) => data is Tile & TileInsertData<T>;
+  accepts: (data: Tile) => data is Tile & Tiles[T] & TileInsertData<T>;
   /** @default 'x' */
   axis?: 'x' | 'y';
 }
@@ -134,35 +119,37 @@ export function createTileSortable<
   Plat extends TilePlatform,
 >(
   ctx: TilerContext<SortableDnd<Plat>>,
-  {
-    getTile,
-    items,
-    behavior,
-    accepts,
-    axis = 'x',
-  }: CreateTileSortableOptions<T, Item>
-): SortableList<Item, '', Tile, Plat> {
-  const config = sortableConfig<Item>({
-    axis,
-    items,
-    // The sortable config receives untrusted foreign payloads; validate the
-    // basic tile shape before applying the tile-specific `accepts` guard.
-    accepts: (data) => isTile(data) && accepts(data),
-    onEvent(event, context) {
-      if (event.phase === 'drop' && event.source.kind === 'foreign') {
-        if (
-          event.target &&
-          accepts(event.source.item) &&
-          ensureSourceRemoved(ctx, event.dragId)
-        ) {
-          ctx.insertInto<T>(getTile(), event.target.index, event.source.item);
+  options: CreateTileSortableOptions<T, Item>
+) {
+  return createSortableList(
+    ctx.dnd,
+    sortableConfig({
+      get axis() {
+        return options.axis ?? 'x';
+      },
+      items: () => options.items,
+      // `@x0k/svelte-dnd` currently types sortable `accepts` payloads as
+      // `unknown`, while this context's DnD always carries `Tile` payloads.
+      accepts: options.accepts as (data: unknown) => boolean,
+      onEvent(event, context) {
+        if (event.phase === 'drop' && event.source.kind === 'foreign') {
+          if (
+            event.target &&
+            options.accepts(event.source.item) &&
+            ensureSourceRemoved(ctx, event.dragId)
+          ) {
+            ctx.insertInto<T>(
+              options.tile,
+              event.target.index,
+              event.source.item
+            );
+          }
+          return;
         }
-        return;
-      }
-      behavior(event, context);
-    },
-  });
-  return createSortableList<Item, Tile, Plat>(ctx.dnd, config);
+        options.behavior(event, context);
+      },
+    })
+  );
 }
 
 export interface CreateTileDraggableOptions {

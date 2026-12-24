@@ -41,6 +41,10 @@
       "types": "./dist/types/shared/*.d.ts",
       "default": "./dist/src/shared/*.js"
     },
+    "./components/*.svelte": {
+      "types": "./dist/types/components/*.d.svelte.ts",
+      "svelte": "./dist/src/components/*.svelte"
+    },
     "./tiles/*.svelte": {
       "types": "./dist/types/tiles/*.d.svelte.ts",
       "svelte": "./dist/src/tiles/*.svelte"
