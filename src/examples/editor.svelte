@@ -1,24 +1,22 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements';
-  import { SvelteMap } from 'svelte/reactivity';
-
-  import type { Constraint } from '#lib/shared/constraints.js';
-  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import {
     createDnd,
     dragHandle,
     itemType,
     resolveTarget,
   } from '@x0k/svelte-dnd';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
+  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
   import {
     clickSuppression,
     pointerSensor,
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
-  import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import type { HTMLAttributes } from 'svelte/elements';
+  import { SvelteMap } from 'svelte/reactivity';
+
   import {
     Panel,
     setTilerContext,
@@ -27,6 +25,8 @@
     type TileDraggable,
     type Tiles,
   } from '#lib/index.js';
+  import type { Constraint } from '#lib/shared/constraints.js';
+  import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';
   import * as Tabs from '#lib/tiles/tabs.svelte';
@@ -163,19 +163,18 @@
 {/snippet}
 
 {#snippet gripperIcon(d: TileDraggable)}
-  <div {@attach dragHandle(d)} style="display: flex">
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-    >
-      <path
-        fill="currentColor"
-        d="M7 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m3-1a1 1 0 1 0 0 2a1 1 0 0 0 0-2M6 7a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-4 4a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2"
-      />
-    </svg>
-  </div>
+  <svg
+    {@attach dragHandle(d)}
+    xmlns="http://www.w3.org/2000/svg"
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+  >
+    <path
+      fill="currentColor"
+      d="M7 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m3-1a1 1 0 1 0 0 2a1 1 0 0 0 0-2M6 7a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-4 4a1 1 0 1 0 0 2a1 1 0 0 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2"
+    />
+  </svg>
 {/snippet}
 
 {#snippet editorHeader(

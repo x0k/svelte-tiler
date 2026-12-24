@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { page, userEvent } from 'vitest/browser';
 
 import TabsLayoutHarness from '../../test/tabs-layout-harness.svelte';
 import TabsExample from './tabs.svelte';

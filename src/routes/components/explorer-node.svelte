@@ -38,10 +38,9 @@
 </script>
 
 <script lang="ts">
-  import ChevronRight from '~icons/codicon/chevron-right';
-  import ChevronDown from '~icons/codicon/chevron-down';
-
   import { drag, isDragged } from '@x0k/svelte-dnd';
+  import ChevronDown from '~icons/codicon/chevron-down';
+  import ChevronRight from '~icons/codicon/chevron-right';
 
   import type { TileDraggable } from '#lib/index.js';
 

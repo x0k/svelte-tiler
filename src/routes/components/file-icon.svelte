@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  import MaterialIconThemeTypescript from '~icons/material-icon-theme/typescript';
-  import MaterialIconThemeSvelte from '~icons/material-icon-theme/svelte';
-  import MaterialIconThemeMarkdown from '~icons/material-icon-theme/markdown';
-  import MaterialIconThemeJson from '~icons/material-icon-theme/json';
   import CodiconFile from '~icons/codicon/file';
+  import MaterialIconThemeJson from '~icons/material-icon-theme/json';
+  import MaterialIconThemeMarkdown from '~icons/material-icon-theme/markdown';
+  import MaterialIconThemeSvelte from '~icons/material-icon-theme/svelte';
+  import MaterialIconThemeTypescript from '~icons/material-icon-theme/typescript';
 
   const icons = {
     ts: MaterialIconThemeTypescript,

@@ -22,7 +22,7 @@ npm i svelte-tiler @x0k/svelte-dnd
   import * as Tabs from 'svelte-tiler/tiles/tabs.svelte';
   import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
 
@@ -189,15 +189,15 @@ Example:
 
 ```svelte
 <script lang="ts">
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import {
     Panel,
     TilerContext,
     setTilerContext,
     type Tile,
   } from 'svelte-tiler';
-  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
 
   const dnd = createDnd({
     platform,
@@ -224,12 +224,12 @@ The `dnd` option is required: `Tiler`/`TilerContext` do not create one for you. 
 
 ```svelte
 <script lang="ts">
-  import type { Tile } from 'svelte-tiler';
   import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
-  import * as platform from '@x0k/svelte-dnd/platforms/dom';
+  import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
+  import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import type { Tile } from 'svelte-tiler';
 
   const dnd = createDnd({
     platform: { ...platform, prepareGhostClone },

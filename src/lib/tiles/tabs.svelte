@@ -1,16 +1,16 @@
 <script lang="ts" module>
-  import { getContext, setContext, type Snippet } from 'svelte';
-  import type { HTMLAttributes } from 'svelte/elements';
-  import { createAttachmentKey } from 'svelte/attachments';
-
   import type { Draggable } from '@x0k/svelte-dnd';
-  import type { Registry } from '#lib/shared/registry.js';
+  import { getContext, setContext, type Snippet } from 'svelte';
+  import { createAttachmentKey } from 'svelte/attachments';
+  import type { HTMLAttributes } from 'svelte/elements';
+
+  import type { TilerContext } from '#lib/context.js';
   import {
     insertWithDeduplication,
     type Tile,
     type Tiles,
   } from '#lib/model.js';
-  import type { TilerContext } from '#lib/context.js';
+  import type { Registry } from '#lib/shared/registry.js';
 
   export type HeadersDirection = Direction | 'none';
 
@@ -146,13 +146,6 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
-
-  import {
-    getRectParts,
-    type Direction,
-    type EdgePart,
-  } from '#lib/shared/spatial.js';
   import {
     currentPointOf,
     drag,
@@ -162,9 +155,9 @@
     isOver,
     payloadOf,
   } from '@x0k/svelte-dnd';
+  import { untrack } from 'svelte';
 
   import { getTilerContext } from '#lib/context.js';
-  import type { TileInsertData, TileProps } from '#lib/model.js';
   import {
     createTileDraggable,
     createTileDroppable,
@@ -173,6 +166,12 @@
     type TileOperation,
     type TilePlatform,
   } from '#lib/dnd.js';
+  import type { TileInsertData, TileProps } from '#lib/model.js';
+  import {
+    getRectParts,
+    type Direction,
+    type EdgePart,
+  } from '#lib/shared/spatial.js';
 
   let { tile = $bindable(), parent, child }: TileProps<'tabs'> = $props();
 
@@ -249,8 +248,26 @@
     }
   }
 
-  // Non-reactive identity cache: the $state fields carry the reactivity.
+  // Non-reactive identity caches: the $state fields carry the reactivity.
   const segmentedStates = new Map<string, SegmentedState>();
+  // Tab drop logic needs the dragged tab's original index after `onBeforeDrop`
+  // has removed it from `tile.children`.
+  const sourceIndices = new WeakMap<TileDraggable, number>();
+
+  function createTabDraggable(
+    t: Tile,
+    index: number,
+    payload: Tiles['tabs']
+  ): TileDraggable {
+    const draggable = createTileDraggable(ctx, {
+      id: tabDraggableId(t.id),
+      parentTileId: tile.id,
+      childId: t.id,
+      data: () => payload,
+    });
+    sourceIndices.set(draggable, index);
+    return draggable;
+  }
 
   function segmentedState(id: string): SegmentedState {
     let state = segmentedStates.get(id);
@@ -338,8 +355,7 @@
           ownTile.headersDirection !== 'none'
             ? (ownTile.headersDirection === 'row' ? hpart : vpart) === 'end'
             : ctx.isOwnChild(draggable, ownTile.id) &&
-              (ctx.getTileDragSourceInfo(draggable)?.childIndex ?? Infinity) <=
-                i
+              (sourceIndices.get(draggable) ?? Infinity) <= i
         ) {
           i++;
         }
@@ -387,7 +403,7 @@
         if (isCenter) {
           let i = ownTile.children.findIndex((t) => t.id === draggedId);
           if (i < 0 && ctx.isOwnChild(draggable, ownTile.id)) {
-            i = ctx.getTileDragSourceInfo(draggable)!.childIndex;
+            i = sourceIndices.get(draggable) ?? ownTile.children.length;
           }
           ctx.insertInto<'tabs'>(
             ownTile,
@@ -448,14 +464,7 @@
               selectedTab: 0,
             })
           )}
-          {const draggable = $derived(
-            createTileDraggable(ctx, {
-              id: tabDraggableId(t.id),
-              parentTileId: tile.id,
-              childIndex: i,
-              data: () => payload,
-            })
-          )}
+          {const draggable = $derived(createTabDraggable(t, i, payload))}
           {const tabTarget = $derived(createSegmentedTabDroppable(t.id, i))}
           {const props = $derived({
             [DROPPABLE_ATTACHMENT_KEY]: drop(tabTarget.droppable),

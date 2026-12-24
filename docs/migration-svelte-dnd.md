@@ -37,12 +37,12 @@ const ctx = new TilerContext({ dnd, definitions });
 After — the sensor, clone preparation and targeting are explicit:
 
 ```ts
-import type { Tile } from 'svelte-tiler';
 import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
-import * as platform from '@x0k/svelte-dnd/platforms/dom';
+import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
 import { prepareGhostClone } from '@x0k/svelte-dnd/platforms/dom/ghost';
-import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 import { ghost } from '@x0k/svelte-dnd/plugins/ghost';
+import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+import type { Tile } from 'svelte-tiler';
 
 let portalEl: HTMLDivElement | undefined;
 const dndPlatform = {
@@ -143,7 +143,7 @@ import { createTileDraggable, createTileDroppable } from 'svelte-tiler';
 const draggable = createTileDraggable(ctx, {
   id: t.id,
   parentTileId: tile.id,
-  childIndex: i,
+  childId: t.id,
   data: () => payload,
 });
 
@@ -191,10 +191,6 @@ pointerSensor({
   touch: touchPointer(),
 });
 ```
-
-- Attach `drag` / `drop` / `dragHandle` to HTML elements, not SVG nodes. Pointer
-  targets inside SVG map to the nearest HTML ancestor, so wrap an SVG icon in an
-  HTML element and attach the handle there.
 
 ## Disposal
 

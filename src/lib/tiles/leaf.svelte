@@ -1,8 +1,8 @@
 <script lang="ts" module>
   import { createContext, type Snippet } from 'svelte';
 
-  import type { Registry } from '#lib/shared/registry.js';
   import type { Tile, TileProps, Tiles } from '#lib/model.js';
+  import type { Registry } from '#lib/shared/registry.js';
 
   declare module '../model.js' {
     interface TileRegistry {
