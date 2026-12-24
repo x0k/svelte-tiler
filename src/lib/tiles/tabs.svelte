@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { Draggable } from '@x0k/svelte-dnd';
-  import { getContext, setContext, type Snippet } from 'svelte';
+  import { createContext, type Snippet } from 'svelte';
   import { createAttachmentKey } from 'svelte/attachments';
   import type { HTMLAttributes } from 'svelte/elements';
 
@@ -99,12 +99,14 @@
     empty?: Registry<E, Snippet<[Tiles['tabs']]> | undefined>;
   }
 
-  const TABS_CONTEXT_KEY = Symbol('tabs-context-key');
+  const [getContext, setContext, hasContext] = createContext<TabsContext>();
+
+  export { setContext };
 
   export function setup<H extends string, E extends string, A extends string>(
     ctx: TabsContext<H, E, A>
   ) {
-    setContext(TABS_CONTEXT_KEY, ctx);
+    setContext(ctx);
     return create<H, E, A>;
   }
 
@@ -198,7 +200,7 @@
     `tabs:${instanceId}:draggable:${childId}`;
 
   const ctx = getTilerContext();
-  const tabsCtx = getContext<TabsContext | undefined>(TABS_CONTEXT_KEY);
+  const tabsCtx = hasContext() ? getContext() : undefined;
 
   const actions = $derived(
     (tile.actions !== undefined && tabsCtx?.actions?.get(tile.actions)) ||

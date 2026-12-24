@@ -164,16 +164,16 @@ Tiles form a hierarchical tree representing the entire arrangement.
 Mutations to this tree update the rendered structure reactively.
 
 Standard tiles are designed so that layouts remain fully serializable.
-To support the serializable pattern, tiles typically export:
+Each standard tile follows the same principle and provides two entry points:
 
-- `setup` - installs runtime data into context and returns a parameterized `create` function.
-- `create` - produces tile data used in the layout.
+- `create` - builds tile data from options. It is independent of Svelte context, so layouts can be created outside components. When creating a layout this way, its runtime tile context must still be installed manually inside a component with `setContext`.
+- `setup` - installs runtime data into context during component initialization so the tile can be rendered. It returns a parameterized `create` function for convenient use inside a component.
 
 Example:
 
 ```ts
 export function setup<R extends string>(ctx: SplitContext<R>) {
-  setContext(SPLIT_CONTEXT_KEY, ctx);
+  setContext(ctx);
   return create<R>;
 }
 ```

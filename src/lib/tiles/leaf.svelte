@@ -12,6 +12,15 @@
     }
   }
 
+  export function create<N extends string>(name: N): Tiles['leaf'] {
+    return {
+      id: crypto.randomUUID(),
+      type: 'leaf',
+      name,
+      children: [],
+    };
+  }
+
   type LeafContext<N extends string = string> = Registry<
     N,
     Snippet<[Tiles['leaf'], number, Tile | undefined]> | undefined
@@ -19,14 +28,11 @@
 
   const [getContext, setContext] = createContext<LeafContext>();
 
+  export { setContext };
+
   export function setup<N extends string>(leafs: LeafContext<N>) {
     setContext(leafs);
-    return (name: N): Tiles['leaf'] => ({
-      id: crypto.randomUUID(),
-      type: 'leaf',
-      name,
-      children: [],
-    });
+    return create<N>;
   }
 
   export function onRemoveChild() {}

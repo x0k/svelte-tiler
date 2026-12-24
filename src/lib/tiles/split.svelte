@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Draggable } from '@x0k/svelte-dnd';
   import { targetOf } from '@x0k/svelte-dnd';
-  import { getContext, setContext, tick, type Snippet } from 'svelte';
+  import { createContext, tick, type Snippet } from 'svelte';
 
   import type { TilerContext } from '#lib/context.js';
   import type { TilePlatform } from '#lib/dnd.js';
@@ -68,8 +68,6 @@
     };
   }
 
-  const SPLIT_CONTEXT_KEY = Symbol('split-context-key');
-
   type SplitContext<R extends string = string> = {
     resizer?: Registry<
       R,
@@ -80,8 +78,12 @@
     >;
   };
 
+  const [getContext, setContext, hasContext] = createContext<SplitContext>();
+
+  export { setContext };
+
   export function setup<R extends string>(ctx: SplitContext<R>) {
-    setContext(SPLIT_CONTEXT_KEY, ctx);
+    setContext(ctx);
     return create<R>;
   }
 
@@ -201,11 +203,9 @@
     [K in keyof SplitAPI]: (index?: number) => boolean;
   };
 
-  const SPLIT_ITEM_API_CONTEXT_KEY = Symbol();
+  const [getItemContext, setItemContext] = createContext<SplitItemAPI>();
 
-  export function getItemContext(): SplitItemAPI {
-    return getContext(SPLIT_ITEM_API_CONTEXT_KEY);
-  }
+  export { getItemContext };
 
   const API = new Map<string, SplitAPI>();
 
@@ -248,7 +248,7 @@
 
   let { tile = $bindable(), child }: TileProps<'split'> = $props();
 
-  const splitCtx = getContext<SplitContext | undefined>(SPLIT_CONTEXT_KEY);
+  const splitCtx = hasContext() ? getContext() : undefined;
   const dndCtx = createDnd({
     platform,
     resolveTarget,
@@ -585,14 +585,7 @@
   data-dir={tile.direction}
 >
   {#each tile.children as t, i (t.id)}
-    <Provider
-      setContext={() =>
-        setContext(
-          SPLIT_ITEM_API_CONTEXT_KEY,
-          createApi(() => i)
-        )
-      }
-    >
+    <Provider setContext={() => setItemContext(createApi(() => i))}>
       <div data-split-item style="--grow: {tile.weights[i]}">
         {#if i > 0}
           {const draggable = $derived(createResizerDraggable(t.id, i))}
