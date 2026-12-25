@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { getTilerContext } from './context.js';
+  import { getTilerContext, type TileDefinitions } from './context.js';
+  import type { TileDnd } from './dnd/index.js';
   import type { Tile } from './model.js';
   import TileRenderer from './tile-renderer.svelte';
 
@@ -17,7 +18,7 @@
     replaceRoot?: (tile: Tile) => void;
   } = $props();
 
-  const ctx = getTilerContext();
+  const ctx = getTilerContext<TileDefinitions, TileDnd>();
 
   // This component instance is keyed by tile identity in TileRenderer, so it
   // owns one tile for its entire lifetime. Keep the initial tile reference
@@ -44,4 +45,4 @@
   <TileRenderer tile={childTile} parent={currentTile} depth={depth + 1} />
 {/snippet}
 
-<TileComponent tile={currentTile as never} {parent} {child} />
+<TileComponent tile={currentTile} {parent} {child} />

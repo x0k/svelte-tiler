@@ -1,48 +1,99 @@
 # Custom tiles
 
-To create a custom tile, a single `.svelte` file is sufficient.
+To create a custom tile, a single `.svelte` file is sufficient. Tiles are isolated modules: define and export a concrete tile interface alongside the tile's component and lifecycle hooks, and import that type wherever you need it in userland.
 
-## Registration
+## Tile type
 
-In the `<script module>` section, register your tile by augmenting the `TileRegistry` interface.
+Define and export an interface extending `TileBase`. Both generics are required: the first is the tile's `type` discriminator, and the second lists properties (besides `children`) that are required when inserting into this tile. Pass `never` when there are no extra required properties. `InsertKeys` is a type-level marker used to derive `TileInsertData<MyTile>` and does not add runtime fields.
 
-```ts
-declare module 'svelte-tiler' {
-  interface TileRegistry {
-    myTile: {
-      // tile additional props
+```svelte
+<script lang="ts" module>
+  import type {
+    Tile,
+    TileBase,
+    TileDefinitions,
+    TileDnd,
+    TileInsertData,
+    TileProps,
+    TilerContext,
+  } from 'svelte-tiler';
+
+  export const TILE_TYPE = 'myTile' as const;
+
+  export interface MyTile extends TileBase<typeof TILE_TYPE, 'titles'> {
+    titles: string[];
+  }
+
+  export type MyInsertData = TileInsertData<MyTile>;
+
+  export function create(titles: string[], children: Tile[]): MyTile {
+    return {
+      id: crypto.randomUUID(),
+      type: TILE_TYPE,
+      titles,
+      children,
     };
   }
-}
+
+  export function onInsert(
+    ctx: TilerContext<TileDefinitions, TileDnd>,
+    tile: MyTile,
+    index: number,
+    data: MyInsertData
+  ) {
+    // Insert data.titles and data.children at index.
+  }
+
+  export function onRemoveChild(
+    ctx: TilerContext<TileDefinitions, TileDnd>,
+    tile: MyTile,
+    index: number
+  ) {
+    // Remove the child at index.
+  }
+
+  export function onClear(
+    ctx: TilerContext<TileDefinitions, TileDnd>,
+    tile: MyTile
+  ) {
+    // Reset the tile when it cannot be removed.
+  }
+</script>
+
+<script lang="ts">
+  let { tile, parent, child }: TileProps<MyTile> = $props();
+</script>
 ```
+
+`TileInsertData<MyTile>` requires `children` and `titles`, while the remaining tile properties are optional. Use `insertWithDeduplication(tile, index, arrays)` with the concrete tile type to keep the tile's array properties in sync; the helper infers the supported arrays from `tile`.
 
 - Use only serializable values if you want the entire layout to be serializable.
   For non-serializable values, define a serializable key that can be used to retrieve the value from context.
 - It is recommended to use a prefix for custom tiles to avoid conflicts with tiles that may be added in the future.
-- If any properties other than `children` are required to implement the insert operation for your tile, specify them in `TileInsertRequirements`. Example:
+- Import concrete tile types from their modules when needed, for example:
 
 ```ts
-declare module 'svelte-tiler' {
-  interface TileInsertRequirements {
-    tabs: 'titles';
-  }
-}
+import type * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
+
+type ConcreteLeaf = Leaf.Tile;
 ```
 
 ## Hooks
 
-In the same section, export those functions:
+In the module script, export those functions:
 
 - `onInsert`
 - `onRemoveChild`
 - `onClear`
 
+Type each hook's `tile` parameter with your concrete tile interface. `TilerContext` requires its definitions map and DnD type parameters; isolated tile modules can use the broad `TilerContext<TileDefinitions, TileDnd>` because the hooks only call context methods. Export `create` and `TILE_TYPE` (a string literal) so helpers such as `createTileTypeGuard` can infer both the tile shape and discriminator from the module.
+
 ## Props
 
-Use the appropriate `TileProps<'myTile'>` typing to receive correctly typed props.
+Use the appropriate `TileProps<MyTile>` typing to receive correctly typed props.
 
 ```ts
-let { tile, parent, child }: TileProps<'myTile'> = $props();
+let { tile, parent, child }: TileProps<MyTile> = $props();
 ```
 
 - `tile` is not bindable. Tile components are keyed by their `Tile` object
@@ -64,7 +115,7 @@ import type { Draggable } from '@x0k/svelte-dnd';
 
 For tile drag sources that should remove the dragged child from its parent on drop, use `createTileDraggable`; `createTileDroppable` records target ownership via `getOwnerTileId` for depth-aware targeting. Removing the dragged child is immediate, while structural normalization (for example clearing an emptied container or collapsing a split) runs when the drag operation finishes. Use `ctx.getTileDragSourceInfo(draggable)` to read the dragged child's `{ parentTileId, childId }`.
 
-For userland grid or custom drop behavior, use the headless `DropOverlay` component (`svelte-tiler/components/drop-overlay.svelte`) or `createDropOverlay`. Its `accepts` predicate receives only the dragged tile payload, while `onDrop` receives `source: TileDragSourceInfo | undefined` and `sourceIndex`.
+For userland grid or custom drop behavior, use the headless `DropOverlay` component (`svelte-tiler/components/drop-overlay.svelte`) or `createDropOverlay`. Its `accepts` predicate receives only the dragged tile payload, while `onDrop` receives `source: TileDragSourceInfo | undefined` and `sourceIndex`. Pass your concrete tile type as `Accepted` and your action type as `Action`; use `DropParts` as `Action` when omitting `resolve`.
 
 ### Sortable tile bars
 
@@ -80,13 +131,17 @@ For userland grid or custom drop behavior, use the headless `DropOverlay` compon
     createTileSortable,
     createTileTypeGuard,
     getTilerContext,
-    type Tiles,
+    type TileDefinitions,
+    type TileSortableDnd,
   } from 'svelte-tiler';
 
-  const ctx = getTilerContext();
-  const isMyTile = createTileTypeGuard('myTile');
+  import * as myTile from './my-tile.svelte';
+  import type { MyTile } from './my-tile.svelte';
 
-  function tabItems(tile: Tiles['myTile']) {
+  const ctx = getTilerContext<TileDefinitions, TileSortableDnd>();
+  const isMyTile = createTileTypeGuard(myTile);
+
+  function tabItems(tile: MyTile) {
     return tile.children.map((child, i) => ({
       id: `tab:${child.id}`,
       type: 'myTile' as const,
@@ -96,13 +151,13 @@ For userland grid or custom drop behavior, use the headless `DropOverlay` compon
   }
 </script>
 
-{#snippet tabsBar(tile: Tiles['myTile'])}
+{#snippet tabsBar(tile: MyTile)}
   {const items = $derived(tabItems(tile))}
   {const sortable = own(
     ctx.dnd,
     createTileSortable(ctx, {
-      getTile: () => tile,
-      items: () => items,
+      tile,
+      items,
       accepts: isMyTile,
       behavior: moveBehavior({
         live: false,
@@ -127,5 +182,5 @@ Requirements and lifecycle:
 
 - The DnD platform used by `createTileSortable` must provide `layoutRectOf` (add `layoutRectOf` from `@x0k/svelte-dnd/platforms/dom/layout` to the platform passed to `createDnd`).
 - Call `createTileSortable` during Svelte component, snippet, or block initialization. It returns an unowned sortable: dispose it with `using` or register it with `own(ctx.dnd, sortable)` as shown above.
-- `createTileTypeGuard(type)` checks the tile discriminator; validate any additional fields in `accepts` if foreign payloads can be untrusted.
+- `createTileTypeGuard(module)` infers the concrete tile type from the module's `create` return type and checks the module's `TILE_TYPE` discriminator; validate any additional fields in `accepts` if foreign payloads can be untrusted.
 - `createTileSortable` registers each item's tile drag source and drop target metadata; attach the returned entity pair with `dragAndDrop`.

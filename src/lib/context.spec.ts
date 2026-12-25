@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
-import { TilerContext } from './context.js';
-import type { Tile, Tiles } from './model.js';
+import { TilerContext, type TileDefinitions } from './context.js';
+import type { TileDnd } from './dnd/index.js';
+import type { Tile } from './model.js';
 import * as Leaf from './tiles/leaf.svelte';
 import * as Split from './tiles/split.svelte';
 import * as STabs from './tiles/stabs.svelte';
 import * as Tabs from './tiles/tabs.svelte';
 
-function leaf(name: string): Tiles['leaf'] {
+function leaf(name: string): Leaf.Tile {
   return {
     id: name,
     type: 'leaf',
@@ -16,7 +17,7 @@ function leaf(name: string): Tiles['leaf'] {
   };
 }
 
-function tabs(children: Tile[]): Tiles['tabs'] {
+function tabs(children: Tile[]): Tabs.Tile {
   return {
     id: 'tabs',
     type: 'tabs',
@@ -28,7 +29,7 @@ function tabs(children: Tile[]): Tiles['tabs'] {
   };
 }
 
-function split(children: Tile[]): Tiles['split'] {
+function split(children: Tile[]): Split.Tile {
   return {
     id: 'split',
     type: 'split',
@@ -81,7 +82,9 @@ function createContext(layout: Tile) {
   return { ctx, current, finish };
 }
 
-type TileOperation = Parameters<TilerContext['removeTileDragSource']>[0];
+type TileOperation = Parameters<
+  TilerContext<TileDefinitions, TileDnd>['removeTileDragSource']
+>[0];
 
 describe('TilerContext tile registration', () => {
   test('rejects mounting the same tile more than once', () => {
@@ -125,7 +128,7 @@ describe('TilerContext source removal', () => {
     expect(root.children).toEqual([source, sibling]);
     expect(source.children).toEqual([]);
 
-    ctx.insertInto<'tabs'>(source, 0, {
+    ctx.insertInto(source, 0, {
       titles: [child.id],
       children: [child],
     });
@@ -196,7 +199,7 @@ describe('TilerContext source removal', () => {
       parentTileId: root.id,
       childId: child.id,
     });
-    ctx.insertInto<'tabs'>(root, 0, {
+    ctx.insertInto(root, 0, {
       titles: [child.id],
       children: [child],
     });
@@ -223,7 +226,7 @@ describe('TilerContext source removal', () => {
     expect(current.tile).toBe(root);
     expect(root.children).toEqual([second]);
 
-    ctx.insertInto<'split'>(root, 0, {
+    ctx.insertInto(root, 0, {
       children: [first],
       constraints: [[]],
       weights: [1],

@@ -20,10 +20,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
-  import DropOverlay, {
-    type DropOverlayDropContext,
-    type DropParts,
-  } from '#lib/components/drop-overlay.svelte';
+  import DropOverlay from '#lib/components/drop-overlay.svelte';
   import SortableList from '#lib/components/sortable-list.svelte';
   import {
     dragAndDrop,
@@ -32,8 +29,8 @@
     setTilerContext,
     TilerContext,
     type Tile,
+    type TileDnd,
     type TileDroppable,
-    type Tiles,
   } from '#lib/index.js';
   import Panel from '#lib/panel.svelte';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
@@ -87,11 +84,12 @@
       return portalEl;
     },
   };
-  const ctx: TilerContext = new TilerContext({
+  const definitions = { ...tiles, leaf: Leaf, stabs: STabs };
+  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
     get dnd() {
       return dnd;
     },
-    definitions: { ...tiles, leaf: Leaf, stabs: STabs },
+    definitions,
   });
   const dnd = createDnd({
     platform: dndPlatform,
@@ -111,9 +109,9 @@
   });
   setTilerContext(ctx);
 
-  const isStabsTile = createTileTypeGuard('stabs');
+  const isStabsTile = createTileTypeGuard(STabs);
 
-  function tabItems(tile: Tiles['stabs'], bar: keyof typeof bars) {
+  function tabItems(tile: STabs.Tile, bar: keyof typeof bars) {
     return tile.children.map((child, i) => ({
       ...createTabs({
         bar,
@@ -125,7 +123,7 @@
   }
 
   function tabAttributes(
-    tile: Tiles['stabs'],
+    tile: STabs.Tile,
     index: number
   ): HTMLAttributes<HTMLDivElement> {
     return {
@@ -149,7 +147,7 @@
   <Panel bind:layout={swapLayout} />
 </div>
 
-{#snippet sortableBar(tile: Tiles['stabs'])}
+{#snippet sortableBar(tile: STabs.Tile)}
   {const items = $derived(tabItems(tile, 'sortable'))}
   <SortableList
     {tile}
@@ -187,7 +185,7 @@
   </SortableList>
 {/snippet}
 
-{#snippet swapBar(tile: Tiles['stabs'])}
+{#snippet swapBar(tile: STabs.Tile)}
   {const items = $derived(tabItems(tile, 'swap'))}
   <SortableList
     {tile}
@@ -238,21 +236,17 @@
   </div>
 {/snippet}
 
-{#snippet stabsContent(renderContent: Snippet, tile: Tiles['stabs'])}
+{#snippet stabsContent(renderContent: Snippet, tile: STabs.Tile)}
   <DropOverlay
     {tile}
     accepts={isStabsTile}
-    onDrop={({
-      data,
-      source,
-      sourceIndex,
-    }: DropOverlayDropContext<Tiles['stabs'], DropParts>) => {
-      const tabs = $state.snapshot(data) as unknown as Tiles['stabs'];
+    onDrop={({ data, source, sourceIndex }) => {
+      const tabs = $state.snapshot(data);
       let i = tile.children.findIndex((t) => t.id === tabs.children[0]?.id);
       if (i < 0 && source?.parentTileId === tile.id) {
         i = sourceIndex ?? tile.children.length;
       }
-      ctx.insertInto<'stabs'>(tile, i < 0 ? tile.children.length : i, tabs);
+      ctx.insertInto(tile, i < 0 ? tile.children.length : i, tabs);
     }}
   >
     {#snippet children(overlay)}
@@ -271,7 +265,7 @@
   </DropOverlay>
 {/snippet}
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   {tile.name}
 {/snippet}
 

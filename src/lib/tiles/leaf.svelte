@@ -1,51 +1,57 @@
 <script lang="ts" module>
   import { createContext, type Snippet } from 'svelte';
 
-  import type { Tile, TileProps, Tiles } from '#lib/model.js';
+  import type { TileDefinition } from '#lib/context.js';
+  import type {
+    Tile as BaseTile,
+    TileBase,
+    TileInsertData,
+    TileProps,
+  } from '#lib/model.js';
   import type { Registry } from '#lib/shared/registry.js';
 
-  declare module '../model.js' {
-    interface TileRegistry {
-      leaf: {
-        name: string;
-      };
-    }
+  export const TILE_TYPE = 'leaf' as const;
+
+  export interface Tile extends TileBase<typeof TILE_TYPE, never> {
+    name: string;
   }
 
-  export function create<N extends string>(name: N): Tiles['leaf'] {
+  export type InsertData = TileInsertData<Tile>;
+
+  export function create<N extends string>(name: N): Tile {
     return {
       id: crypto.randomUUID(),
-      type: 'leaf',
+      type: TILE_TYPE,
       name,
       children: [],
     };
   }
 
-  type LeafContext<N extends string = string> = Registry<
+  export type Context<N extends string> = Registry<
     N,
-    Snippet<[Tiles['leaf'], Tile | undefined]> | undefined
+    Snippet<[Tile, BaseTile | undefined]> | undefined
   >;
 
-  const [getContext, setContext] = createContext<LeafContext>();
+  const [getContext, setContext] = createContext<Context<string>>();
 
   export { setContext };
 
-  export function setup<N extends string>(leafs: LeafContext<N>) {
+  export function setup<N extends string>(leafs: Context<N>) {
     setContext(leafs);
     return create<N>;
   }
 
-  export function onRemoveChild() {}
+  export const onRemoveChild: TileDefinition<Tile>['onRemoveChild'] = () => {};
 
-  export function onClear() {}
+  export const onClear: TileDefinition<Tile>['onClear'] = () => {};
 
-  export function onInsert() {}
+  export const onInsert: TileDefinition<Tile>['onInsert'] = () => {};
 </script>
 
 <script lang="ts">
   const leafCtx = getContext();
 
-  let { tile, parent }: TileProps<'leaf'> = $props();
+  let { tile, parent }: TileProps<Tile> = $props();
 </script>
 
 {@render leafCtx.get(tile.name)?.(tile, parent)}

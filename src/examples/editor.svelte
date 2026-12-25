@@ -34,8 +34,8 @@
     setTilerContext,
     TilerContext,
     type Tile,
+    type TileDnd,
     type TileDraggable,
-    type Tiles,
   } from '#lib/index.js';
   import type { Constraint } from '#lib/shared/constraints.js';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
@@ -95,11 +95,12 @@
       return portalEl;
     },
   };
-  const ctx: TilerContext = new TilerContext({
+  const definitions = { ...tiles, leaf: Leaf, split: Split, stabs: STabs };
+  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
     get dnd() {
       return dnd;
     },
-    definitions: { ...tiles, leaf: Leaf, split: Split, stabs: STabs },
+    definitions,
   });
   const dnd = createDnd({
     platform: dndPlatform,
@@ -119,16 +120,17 @@
   });
   setTilerContext(ctx);
 
-  const isStabsTile = createTileTypeGuard('stabs');
+  const isStabsTile = createTileTypeGuard(STabs);
+  const isSplitTile = createTileTypeGuard(Split);
 
   function splitPane(
     parent: Tile | undefined,
-    pivot: Tiles['stabs'],
-    adjacent: Tiles['stabs'],
+    pivot: STabs.Tile,
+    adjacent: STabs.Tile,
     type: Direction,
     offset: number
   ) {
-    if (parent?.type === 'split' && parent.direction === type) {
+    if (parent && isSplitTile(parent) && parent.direction === type) {
       const index =
         parent.children.findIndex((c) => c.id === pivot.id) + offset;
       ctx.insertIntoTile(parent.id, 'split', index, {
@@ -137,20 +139,20 @@
       });
       return;
     }
-    const splitTiles = new Array<Split.SplitTileOptions>(2);
-    splitTiles[1 - offset] = { tile: pivot, constraints: defaultConstraints };
-    splitTiles[offset] = { tile: adjacent, constraints: defaultConstraints };
+    const children = (offset === 0 ? [adjacent, pivot] : [pivot, adjacent]).map(
+      (tile) => ({ tile, constraints: defaultConstraints })
+    );
     ctx.replace(
       parent && parent.children.length < 2 ? parent : pivot,
       Split.create({
         direction: type,
-        children: splitTiles,
+        children,
         gapPx: splitGapPx,
       })
     );
   }
 
-  function tabItems(tile: Tiles['stabs']) {
+  function tabItems(tile: STabs.Tile) {
     return tile.children.map((child, i) => ({
       ...createStabs({
         bar: 'editorBar',
@@ -209,7 +211,7 @@
   </svg>
 {/snippet}
 
-{#snippet editorBar(tile: Tiles['stabs'])}
+{#snippet editorBar(tile: STabs.Tile)}
   {#if tile.children.length > 0}
     {const items = $derived(tabItems(tile))}
     <SortableList
@@ -294,11 +296,11 @@
   {/if}
 {/snippet}
 
-{#snippet editorActions(tile: Tiles['stabs'])}
+{#snippet editorActions(tile: STabs.Tile)}
   <button
     class="button"
     onclick={() => {
-      ctx.insertInto<'stabs'>(tile, tile.children.length, createTitledLeaf());
+      ctx.insertInto(tile, tile.children.length, createTitledLeaf());
     }}
   >
     {@render newFileIcon()}
@@ -307,7 +309,7 @@
 
 {#snippet editorContent(
   renderContent: Snippet,
-  tile: Tiles['stabs'],
+  tile: STabs.Tile,
   parent: Tile | undefined
 )}
   <DropOverlay
@@ -318,15 +320,15 @@
       data,
       source,
       sourceIndex,
-    }: DropOverlayDropContext<Tiles['stabs'], DropParts>) => {
-      const tabs = $state.snapshot(data) as unknown as Tiles['stabs'];
+    }: DropOverlayDropContext<STabs.Tile, DropParts>) => {
+      const tabs = $state.snapshot(data);
       const isCenter = hpart === 'center' && vpart === 'center';
       if (isCenter) {
         let i = tile.children.findIndex((t) => t.id === tabs.children[0]?.id);
         if (i < 0 && source?.parentTileId === tile.id) {
           i = sourceIndex ?? tile.children.length;
         }
-        ctx.insertInto<'stabs'>(tile, i < 0 ? tile.children.length : i, tabs);
+        ctx.insertInto(tile, i < 0 ? tile.children.length : i, tabs);
       } else {
         splitPane(
           parent,
@@ -358,7 +360,7 @@
           <button
             class="button"
             onclick={() => {
-              ctx.insertInto<'stabs'>(tile, 0, createTitledLeaf());
+              ctx.insertInto(tile, 0, createTitledLeaf());
             }}
           >
             {@render newFileIcon()}
@@ -372,7 +374,7 @@
   </DropOverlay>
 {/snippet}
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   <textarea
     bind:value={() => content.get(tile.id), (v) => content.set(tile.id, v!)}
   ></textarea>

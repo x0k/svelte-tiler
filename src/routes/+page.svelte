@@ -23,11 +23,12 @@
   import MaterialIconThemeSvelte from '~icons/material-icon-theme/svelte';
 
   import {
+    createTileTypeGuard,
     setTilerContext,
     Panel,
     TilerContext,
-    type Tiles,
     type Tile,
+    type TileDefinition,
     type TileDraggable,
   } from '#lib/index.js';
   import type { Constraint } from '#lib/shared/constraints.js';
@@ -108,33 +109,37 @@
     dnd[Symbol.dispose]();
   });
 
+  const isTabsTile = createTileTypeGuard(Tabs);
+  const isSplitTile = createTileTypeGuard(Split);
+
+  const definitions = {
+    leaf: Leaf,
+    split: {
+      ...Split,
+      onRemoveChild(ctx, tile, index) {
+        const c = tile.children[index];
+        if (tile.id === layout.id && isTabsTile(c)) {
+          Tabs.onClear(ctx, c);
+          return;
+        }
+        if (c.id === activeTabsId) {
+          activeTabsId = tile.children[index > 0 ? index - 1 : 1].id;
+        }
+        Split.onRemoveChild(ctx, tile, index);
+      },
+    } satisfies TileDefinition<Split.Tile>,
+    tabs: {
+      ...Tabs,
+      onInsert(ctx, tile, index, data) {
+        Tabs.onInsert(ctx, tile, index, data);
+        activeTabsId = tile.id;
+      },
+    } satisfies TileDefinition<Tabs.Tile>,
+    stabs: STabs,
+  };
   const ctx = new TilerContext({
     dnd,
-    definitions: {
-      leaf: Leaf,
-      split: {
-        ...Split,
-        onRemoveChild(ctx, tile, index) {
-          const c = tile.children[index];
-          if (tile.id === layout.id && c.type === 'tabs') {
-            Tabs.onClear(ctx, c);
-            return;
-          }
-          if (c.id === activeTabsId) {
-            activeTabsId = tile.children[index > 0 ? index - 1 : 1].id;
-          }
-          Split.onRemoveChild(ctx, tile, index);
-        },
-      },
-      tabs: {
-        ...Tabs,
-        onInsert(ctx, tile, index, data) {
-          Tabs.onInsert(ctx, tile, index, data);
-          activeTabsId = tile.id;
-        },
-      },
-      stabs: STabs,
-    },
+    definitions,
   });
   setTilerContext(ctx);
 
@@ -179,7 +184,8 @@
     }),
     applySplit({ parent, type, pivot, adjacent, offset }) {
       if (
-        parent?.type === 'split' &&
+        parent &&
+        isSplitTile(parent) &&
         parent.direction === type &&
         parent.id !== layout.id
       ) {
@@ -191,14 +197,14 @@
         });
         return;
       }
-      const tiles = new Array<Split.SplitTileOptions>(2);
-      tiles[1 - offset] = { tile: pivot, constraints: defaultConstraints };
-      tiles[offset] = { tile: adjacent, constraints: defaultConstraints };
+      const children = (
+        offset === 0 ? [adjacent, pivot] : [pivot, adjacent]
+      ).map((tile) => ({ tile, constraints: defaultConstraints }));
       ctx.replace(
         parent && parent.children.length < 2 ? parent : pivot,
         Split.create({
           direction: type,
-          children: tiles,
+          children,
           gapPx: 1,
         })
       );
@@ -270,7 +276,7 @@
     }
     const index = activeTabsTile.children.findIndex((c) => c.id === node.path);
     if (index < 0) {
-      ctx.insertInto<'tabs'>(activeTabsTile, activeTabsTile.children.length, {
+      ctx.insertInto(activeTabsTile, activeTabsTile.children.length, {
         titles: [node.name],
         children: [createFileLeaf(node.path)],
       });
@@ -297,7 +303,7 @@
 
 {#snippet tabHeader(
   props: HTMLAttributes<HTMLElement>,
-  tile: Tiles['tabs'],
+  tile: Tabs.Tile,
   i: number
 )}
   {const itemCtx = Split.getItemContext()}
@@ -339,10 +345,8 @@
   </div>
 {/snippet}
 
-{#snippet actions(tile: Tiles['tabs'])}
-  {const selected = $derived(
-    tile.children[tile.selectedTab] as Tile | undefined
-  )}
+{#snippet actions(tile: Tabs.Tile)}
+  {const selected = $derived(tile.children.at(tile.selectedTab))}
   {#if selected && isExamplePath(selected.id)}
     <button
       class="button"
@@ -389,7 +393,7 @@
   <MaterialIconThemeSvelte />
 {/snippet}
 
-{#snippet leaf(tile: Tiles['leaf'], p: Tile | undefined)}
+{#snippet leaf(tile: Leaf.Tile, p: Tile | undefined)}
   {const handleClick = () => {
     if (p?.type === 'tabs') {
       activeTabsId = p.id;

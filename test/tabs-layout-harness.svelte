@@ -13,7 +13,6 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type Tiles,
   } from '#lib/index.js';
   import { fromConstant } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
@@ -65,7 +64,7 @@
   </div>
 </div>
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   <div class="leaf">{tile.name}</div>
 {/snippet}
 

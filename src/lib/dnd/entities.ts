@@ -13,7 +13,7 @@ import {
   type PlatformElement,
 } from '@x0k/svelte-dnd';
 
-import type { TilerContext } from '../context.js';
+import type { TileDefinitions, TilerContext } from '../context.js';
 import type { Tile } from '../model.js';
 
 /** The DOM platform type used by tiler drag-and-drop contexts. */
@@ -21,6 +21,18 @@ export type TilePlatform = typeof import('@x0k/svelte-dnd/platforms/dom/core');
 
 /** The drag-and-drop context carried by a `TilerContext` (see `@x0k/svelte-dnd`). */
 export type TileDnd = Dnd<Tile, TilePlatform>;
+
+/** Context capabilities required by `createTileDraggable`. */
+export type TileDraggableContext = Pick<
+  TilerContext<TileDefinitions, TileDnd>,
+  'dnd' | 'registerTileDragSource' | 'removeTileDragSource'
+>;
+
+/** Context capabilities required by `createTileDroppable`. */
+export type TileDroppableContext = Pick<
+  TilerContext<TileDefinitions, TileDnd>,
+  'dnd' | 'registerTileDropTarget'
+>;
 
 /** A draggable carrying a `Tile` payload (see `createTileDraggable`). */
 export type TileDraggable = Draggable<Tile, Tile, TilePlatform>;
@@ -74,7 +86,7 @@ export interface CreateTileDraggableOptions {
  * so list shifts cannot remove the wrong sibling.
  */
 export function createTileDraggable(
-  ctx: TilerContext,
+  ctx: TileDraggableContext,
   options: CreateTileDraggableOptions
 ): TileDraggable {
   const entity = createDraggable(ctx.dnd, {
@@ -94,15 +106,15 @@ export interface TileDropTargetInfo {
 }
 
 export interface CreateTileDroppableOptions<
-  Accepted extends Tile = Tile,
+  Accepted extends Tile,
 > extends DroppableOptions<Tile, Accepted, Tile, TilePlatform> {
   /** The tile that owns this drop target's DOM region. */
   getOwnerTileId: () => string;
 }
 
 /** Creates a droppable and records it as a tile drop target. */
-export function createTileDroppable<Accepted extends Tile = Tile>(
-  ctx: TilerContext,
+export function createTileDroppable<Accepted extends Tile>(
+  ctx: TileDroppableContext,
   options: CreateTileDroppableOptions<Accepted>
 ): TileDroppable {
   const entity = createDroppable(ctx.dnd, options);

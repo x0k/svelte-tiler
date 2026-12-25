@@ -62,7 +62,7 @@
     dnd[Symbol.dispose]();
   });
 
-  let columns = $state<Record<ColumnId, Item[]>>({
+  let columns = $state({
     a: [
       { id: '1', label: 'Foo' },
       { id: '2', label: 'Bar' },
@@ -72,7 +72,7 @@
   });
 
   function findItem(id: string): { item: Item; column: ColumnId } | undefined {
-    for (const column of ['a', 'b'] as ColumnId[]) {
+    for (const column of columnIds) {
       const item = columns[column].find((item) => item.id === id);
       if (item) return { item, column };
     }

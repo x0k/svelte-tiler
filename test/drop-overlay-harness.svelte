@@ -24,7 +24,7 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type Tiles,
+    type TileDnd,
   } from '#lib/index.js';
   import { fromConstant } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
@@ -44,11 +44,12 @@
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
 
-  const ctx: TilerContext = new TilerContext({
+  const definitions = { leaf: Leaf, split: Split, tabs: Tabs, stabs: STabs };
+  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
     get dnd() {
       return dnd;
     },
-    definitions: { leaf: Leaf, split: Split, tabs: Tabs, stabs: STabs },
+    definitions,
   });
   const dnd = createDnd({
     platform,
@@ -139,7 +140,7 @@
   <output data-normalized>{normalized}</output>
 </div>
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   <div class="leaf">{tile.name}</div>
 {/snippet}
 

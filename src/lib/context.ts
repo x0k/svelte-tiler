@@ -11,32 +11,62 @@ import type {
   TileDroppable,
   TileOperation,
 } from './dnd/index.js';
-import type {
-  Tile,
-  TileComponent,
-  TileInsertData,
-  Tiles,
-  TileType,
-} from './model.js';
+import type { Tile, TileComponent, TileInsertData } from './model.js';
 
-export const [getTilerContext, setTilerContext] = createContext<TilerContext>();
-
-export interface TileDefinition<T extends TileType> {
+export interface TileDefinition<T extends Tile> {
   default: TileComponent<T>;
-  onRemoveChild: (ctx: TilerContext, tile: Tiles[T], index: number) => void;
+  onRemoveChild: (
+    ctx: TilerContext<TileDefinitions, TileDnd>,
+    tile: T,
+    index: number
+  ) => void;
   onInsert: (
-    ctx: TilerContext,
-    tile: Tiles[T],
+    ctx: TilerContext<TileDefinitions, TileDnd>,
+    tile: T,
     index: number,
     data: TileInsertData<T>
   ) => void;
-  onClear: (ctx: TilerContext, tile: Tiles[T]) => void;
+  onClear: (ctx: TilerContext<TileDefinitions, TileDnd>, tile: T) => void;
 }
 
-export type TileDefinitions = { [T in TileType]: TileDefinition<T> };
+export type TileDefinitions = Record<string, TileDefinition<any>>;
 
-export interface TilerContextOptions<DndType extends TileDnd = TileDnd> {
-  definitions: TileDefinitions;
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+type AsTile<T> = IsAny<T> extends true ? Tile : T extends Tile ? T : never;
+
+export type TileOfDefinition<Def> = Def extends {
+  onInsert: (ctx: any, tile: infer T, index: number, data: any) => any;
+}
+  ? AsTile<T>
+  : Tile;
+
+export type TileUnion<Definitions extends TileDefinitions> = {
+  [K in keyof Definitions]: TileOfDefinition<Definitions[K]>;
+}[keyof Definitions];
+
+const [getRawTilerContext, setRawTilerContext] =
+  createContext<TilerContext<any, any>>();
+
+export function getTilerContext<
+  Definitions extends TileDefinitions,
+  DndType extends TileDnd,
+>(): TilerContext<Definitions, DndType> {
+  return getRawTilerContext() as TilerContext<Definitions, DndType>;
+}
+
+export function setTilerContext<
+  Definitions extends TileDefinitions,
+  DndType extends TileDnd,
+>(context: TilerContext<Definitions, DndType>) {
+  setRawTilerContext(context);
+}
+
+export interface TilerContextOptions<
+  Definitions extends TileDefinitions,
+  DndType extends TileDnd,
+> {
+  definitions: Definitions;
   /**
    * Drag-and-drop context (from `@x0k/svelte-dnd`), created via `createDnd`
    * with the DOM platform and the plugins you need (at minimum
@@ -45,7 +75,10 @@ export interface TilerContextOptions<DndType extends TileDnd = TileDnd> {
   dnd: DndType;
 }
 
-export class TilerContext<DndType extends TileDnd = TileDnd> {
+export class TilerContext<
+  Definitions extends TileDefinitions,
+  DndType extends TileDnd,
+> {
   protected tiles = new SvelteMap<string, Tile>();
   protected parents = new WeakMap<Tile, Tile>();
   protected depths = new WeakMap<Tile, number>();
@@ -63,10 +96,21 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   protected sourceRemovalDepth = 0;
   protected finishSubscribed = false;
 
-  constructor(protected readonly options: TilerContextOptions<DndType>) {}
+  constructor(
+    protected readonly options: TilerContextOptions<Definitions, DndType>
+  ) {}
 
-  protected get definitions(): TileDefinitions {
+  protected get definitions(): Definitions {
     return this.options.definitions;
+  }
+
+  /**
+   * Tile hooks are typed against the broad context so tile modules do not
+   * depend on an app's definitions map. This is the same runtime context
+   * widened to the hook-facing context type.
+   */
+  protected get hookContext(): TilerContext<TileDefinitions, TileDnd> {
+    return this as unknown as TilerContext<TileDefinitions, TileDnd>;
   }
 
   get dnd(): DndType {
@@ -239,12 +283,12 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     };
   }
 
-  getTileById(tileId: string) {
-    return this.tiles.get(tileId);
+  getTileById(tileId: string): TileUnion<Definitions> | undefined {
+    return this.tiles.get(tileId) as TileUnion<Definitions> | undefined;
   }
 
-  getTileParent(tile: Tile): Tile | undefined {
-    return this.parents.get(tile);
+  getTileParent(tile: Tile): TileUnion<Definitions> | undefined {
+    return this.parents.get(tile) as TileUnion<Definitions> | undefined;
   }
 
   /**
@@ -260,8 +304,11 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     return depth;
   }
 
-  getTileComponent(tile: Tile) {
-    return this.definitions[tile.type].default;
+  getTileComponent(tile: Tile): TileComponent<Tile> {
+    const definition = this.definitions[
+      tile.type as keyof Definitions
+    ] as TileDefinition<any>;
+    return definition.default;
   }
 
   replace(tile: Tile, replace: Tile) {
@@ -302,44 +349,42 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     this.replace(this.getTileByIdOrThrow(tileId), replace);
   }
 
-  insertInto<T extends TileType>(
-    tile: Tiles[T],
-    index: number,
-    data: TileInsertData<T>
-  ) {
+  insertInto<T extends Tile>(tile: T, index: number, data: TileInsertData<T>) {
     const previous = tile.children.slice();
-    this.definitions[tile.type].onInsert(
-      this,
-      tile as never,
-      index,
-      data as never
-    );
+    const definition = this.definitions[
+      tile.type as keyof Definitions
+    ] as TileDefinition<any>;
+    definition.onInsert(this.hookContext, tile, index, data);
     for (const old of previous) {
       if (!tile.children.includes(old) && this.parents.get(old) === tile) {
         this.parents.delete(old);
       }
     }
-    this.adoptChildren(tile as never);
+    this.adoptChildren(tile);
   }
 
-  insertIntoTile<T extends TileType>(
+  insertIntoTile<K extends keyof Definitions>(
     tileId: string,
-    type: T,
+    type: K,
     index: number,
-    data: TileInsertData<T>
+    data: TileInsertData<TileOfDefinition<Definitions[K]>>
   ) {
     const tile = this.getTileByIdOrThrow(tileId);
     if (tile.type !== type) {
       throw new Error(
-        `Tile type mismatch: expected "${type}", but got "${tile.type}"`
+        `Tile type mismatch: expected "${String(type)}", but got "${tile.type}"`
       );
     }
-    this.insertInto(tile as Tiles[T], index, data);
+    const tileOfType = tile as TileOfDefinition<Definitions[K]>;
+    this.insertInto(tileOfType, index, data);
   }
 
   removeChildFrom(tile: Tile, index: number) {
     const child = tile.children[index];
-    this.definitions[tile.type].onRemoveChild(this, tile as never, index);
+    const definition = this.definitions[
+      tile.type as keyof Definitions
+    ] as TileDefinition<any>;
+    definition.onRemoveChild(this.hookContext, tile, index);
     if (child !== undefined && this.parents.get(child) === tile) {
       this.parents.delete(child);
     }
@@ -361,7 +406,10 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     }
     const parent = this.parents.get(tile);
     if (parent === undefined) {
-      this.definitions[tile.type].onClear(this, tile as never);
+      const definition = this.definitions[
+        tile.type as keyof Definitions
+      ] as TileDefinition<any>;
+      definition.onClear(this.hookContext, tile);
       return;
     }
     const index = parent.children.indexOf(tile);

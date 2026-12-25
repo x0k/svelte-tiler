@@ -13,7 +13,6 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type Tiles,
   } from '#lib/index.js';
   import { fromConstant } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
@@ -57,7 +56,7 @@
   setTilerContext(ctx);
 
   function insertFirst() {
-    ctx.insertInto<'split'>(layout, 0, {
+    ctx.insertInto(layout, 0, {
       children: [createLeaf('new')],
     });
   }
@@ -75,7 +74,7 @@
   </div>
 </div>
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   <div class="leaf">{tile.name}</div>
 {/snippet}
 

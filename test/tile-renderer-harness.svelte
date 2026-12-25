@@ -14,7 +14,6 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type Tiles,
   } from '#lib/index.js';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
@@ -48,7 +47,7 @@
     }),
   });
 
-  function createRootStabs(title: string): Tiles['stabs'] {
+  function createRootStabs(title: string): STabs.Tile {
     return createStabs({
       bar: 'bar',
       content: 'content',
@@ -92,16 +91,16 @@
   <Panel bind:layout />
 </div>
 
-{#snippet bar(tile: Tiles['stabs'])}
+{#snippet bar(tile: STabs.Tile)}
   {const titles = $derived(tile.titles)}
   <div data-test-bar>{titles.join(',')}</div>
 {/snippet}
 
-{#snippet content(renderContent: Snippet, tile: Tiles['stabs'])}
+{#snippet content(renderContent: Snippet, tile: STabs.Tile)}
   <div data-test-stabs-content>{tile.titles[tile.selectedTab]}</div>
   {@render renderContent()}
 {/snippet}
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   <div data-test-leaf>{tile.name}</div>
 {/snippet}

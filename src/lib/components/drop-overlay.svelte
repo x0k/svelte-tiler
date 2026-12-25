@@ -12,15 +12,15 @@
   } from '../dnd/index.js';
 </script>
 
-<script lang="ts" generics="Accepted extends Tile, Action = DropParts">
+<script lang="ts" generics="Accepted extends Tile, Action">
   import type { Snippet } from 'svelte';
 
-  import { getTilerContext } from '../context.js';
+  import { getTilerContext, type TileDefinitions } from '../context.js';
   import {
     createDropOverlay,
     type CreateDropOverlayOptions,
     type DropOverlayState,
-    type DropParts,
+    type TileDnd,
   } from '../dnd/index.js';
   import type { Tile } from '../model.js';
 
@@ -30,9 +30,9 @@
 
   let props: Props = $props();
   const id = $props.id();
-  const ctx = getTilerContext();
+  const ctx = getTilerContext<TileDefinitions, TileDnd>();
 
-  const overlay = createDropOverlay<Accepted, Action>(ctx, {
+  const overlay = createDropOverlay(ctx, {
     id,
     get tile() {
       return props.tile;

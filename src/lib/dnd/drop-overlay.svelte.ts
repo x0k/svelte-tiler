@@ -5,7 +5,7 @@ import {
   type Draggable,
 } from '@x0k/svelte-dnd';
 
-import type { TilerContext } from '../context.js';
+import type { TileDefinitions, TilerContext } from '../context.js';
 import type { Tile } from '../model.js';
 import {
   DEFAULT_EDGE_RATIO,
@@ -16,6 +16,7 @@ import {
   createTileDroppable,
   type TileDraggable,
   type TileDragSourceInfo,
+  type TileDnd,
   type TileDroppable,
   type TileOperation,
   type TilePlatform,
@@ -133,8 +134,19 @@ function readGeometry(
     : undefined;
 }
 
-export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
-  ctx: TilerContext,
+/** Context capabilities required by `createDropOverlay`. */
+export type TileDropOverlayContext = Pick<
+  TilerContext<TileDefinitions, TileDnd>,
+  | 'dnd'
+  | 'getTileById'
+  | 'getTileDragSourceIndex'
+  | 'getTileDragSourceInfo'
+  | 'registerTileDropTarget'
+  | 'removeTileDragSource'
+>;
+
+export function createDropOverlay<Accepted extends Tile, Action>(
+  ctx: TileDropOverlayContext,
   options: CreateDropOverlayOptions<Accepted, Action>
 ): DropOverlayState<Action> {
   const id = options.id ?? `drop-overlay:${crypto.randomUUID()}`;
@@ -168,7 +180,7 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
     if (resolve) {
       return resolve(input);
     }
-    // When `resolve` is omitted, `Action` is `DropParts` (the default).
+    // When `resolve` is omitted, use `DropParts` as the action type.
     const { hpart, vpart } = input.parts;
     return hpart === undefined || vpart === undefined
       ? undefined
@@ -217,7 +229,7 @@ export function createDropOverlay<Accepted extends Tile, Action = DropParts>(
     rect = resolved.geometry.rect;
   }
 
-  const droppable = createTileDroppable<Accepted>(ctx, {
+  const droppable = createTileDroppable(ctx, {
     id,
     getOwnerTileId: () => options.tile.id,
     get priority() {

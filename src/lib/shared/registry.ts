@@ -17,7 +17,7 @@ export function fromRecord<R extends Record<string, unknown>>(
   };
 }
 
-export function fromConstant<V>(value: V): Registry<any, V> {
+export function fromConstant<V>(value: V): Registry<string, V> {
   return {
     get() {
       return value;
