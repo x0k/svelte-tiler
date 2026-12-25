@@ -11,11 +11,28 @@ import {
   type SortableBehavior,
 } from '@x0k/svelte-dnd/sortable';
 
-import type { TilerContext } from '../context.js';
-import type { Tile, TileInsertData, Tiles, TileType } from '../model.js';
+import type { TileDefinitions, TilerContext } from '../context.svelte.js';
+import type { Tile, TileInsertData } from '../model.js';
 import type { TileDroppable, TilePlatform } from './entities.js';
 
-function ensureSourceRemoved(ctx: TilerContext, dragId: PointerId): boolean {
+/** DnD context required by `createTileSortable` and `SortableList`. */
+export type TileSortableDnd = Dnd<Tile, LayoutPlatform<TilePlatform>>;
+
+/** Context capabilities required to build a tile sortable. */
+export type TileSortableContext = Pick<
+  TilerContext<TileDefinitions, TileSortableDnd>,
+  | 'dnd'
+  | 'getTileDragSourceInfo'
+  | 'insertInto'
+  | 'registerTileDragSource'
+  | 'registerTileDropTarget'
+  | 'removeTileDragSource'
+>;
+
+function ensureSourceRemoved(
+  ctx: TileSortableContext,
+  dragId: PointerId
+): boolean {
   const op = operations(ctx.dnd).get(dragId);
   const source = op ? sourceOf(op) : undefined;
   const info = source ? ctx.getTileDragSourceInfo(source) : undefined;
@@ -26,24 +43,18 @@ function ensureSourceRemoved(ctx: TilerContext, dragId: PointerId): boolean {
   return true;
 }
 
-type SortableDnd<Plat extends TilePlatform> = Dnd<Tile, LayoutPlatform<Plat>>;
-
-export function createTileTypeGuard<T extends TileType>(type: T) {
-  return (value: Tile): value is Tiles[T] => value.type === type;
-}
-
 export interface CreateTileSortableOptions<
-  T extends TileType,
-  Item extends Tiles[T] & Tile,
+  T extends Tile,
+  Item extends T & TileInsertData<T>,
 > {
-  tile: Tiles[T] & { readonly type: T };
+  tile: T;
   items: readonly Item[];
   behavior: SortableBehavior<Item, ''>;
   /**
    * Tile-specific rule deciding whether a foreign dragged tile can be
    * inserted into this tile.
    */
-  accepts: (data: Tile) => data is Tile & Tiles[T] & TileInsertData<T>;
+  accepts: (data: Tile) => data is Item;
   /** @default 'x' */
   axis?: 'x' | 'y';
 }
@@ -52,19 +63,15 @@ export interface CreateTileSortableOptions<
  * Creates a single-list sortable for a tile. Foreign drops remove the active
  * source child (once) and insert the dragged item into this tile when
  * `accepts` matches the dragged payload; all other events are delegated to
- * `behavior`. Requires a DnD platform with `layoutRectOf` and must be called
- * during Svelte component, snippet, or block initialization. The returned
- * sortable is not owned by the DnD context; dispose it with `using` or
- * register it with `own(ctx.dnd, sortable)`.
+ * `behavior`. The context's `dnd` type must include `layoutRectOf` and this
+ * function must be called during Svelte component, snippet, or block
+ * initialization. The returned sortable is not owned by the DnD context;
+ * dispose it with `using` or register it with `own(ctx.dnd, sortable)`.
  */
 export function createTileSortable<
-  T extends TileType,
-  Item extends Tiles[T] & Tile,
-  Plat extends TilePlatform,
->(
-  ctx: TilerContext<SortableDnd<Plat>>,
-  options: CreateTileSortableOptions<T, Item>
-) {
+  T extends Tile,
+  Item extends T & TileInsertData<T>,
+>(ctx: TileSortableContext, options: CreateTileSortableOptions<T, Item>) {
   const sortable = createSortableList(
     ctx.dnd,
     sortableConfig({
@@ -80,11 +87,7 @@ export function createTileSortable<
             options.accepts(event.source.item) &&
             ensureSourceRemoved(ctx, event.dragId)
           ) {
-            ctx.insertInto<T>(
-              options.tile,
-              event.target.index,
-              event.source.item
-            );
+            ctx.insertInto(options.tile, event.target.index, event.source.item);
           }
           return;
         }

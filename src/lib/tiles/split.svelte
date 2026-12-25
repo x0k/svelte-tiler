@@ -2,14 +2,14 @@
   import type { Draggable } from '@x0k/svelte-dnd';
   import { createContext, type Snippet } from 'svelte';
 
-  import type { TilerContext } from '#lib/context.js';
-  import type { TilePlatform } from '#lib/dnd/index.js';
+  import type { TileDefinitions, TilerContext } from '#lib/context.svelte.js';
+  import type { TileDnd, TilePlatform } from '#lib/dnd/index.js';
   import {
     insertWithDeduplication,
-    type Tile,
+    type Tile as BaseTile,
+    type TileBase,
     type TileInsertData,
     type TileProps,
-    type Tiles,
   } from '#lib/model.js';
   import Provider from '#lib/provider.svelte';
   import { normalize, type Constraint } from '#lib/shared/constraints.js';
@@ -17,26 +17,26 @@
   import type { Registry } from '#lib/shared/registry.js';
   import type { Direction } from '#lib/shared/spatial.js';
 
-  declare module '../model.js' {
-    interface TileRegistry {
-      split: {
-        constraints: Array<Constraint[]>;
-        weights: number[];
-        direction: Direction;
-        resizer?: string;
-        gapPx: number;
-      };
-    }
+  export const TILE_TYPE = 'split' as const;
+
+  export interface Tile extends TileBase<typeof TILE_TYPE, never> {
+    constraints: Array<Constraint[]>;
+    weights: number[];
+    direction: Direction;
+    resizer?: string;
+    gapPx: number;
   }
 
-  export interface SplitTileOptions {
+  export type InsertData = TileInsertData<Tile>;
+
+  export interface TileOptions {
     constraints?: Constraint[];
     weight?: number;
-    tile: Tile;
+    tile: BaseTile;
   }
 
-  export interface SplitOptions<R extends string> {
-    children: SplitTileOptions[];
+  export interface Options<R extends string> {
+    children: TileOptions[];
     resizer?: R;
     /** @default "row" */
     direction?: Direction;
@@ -44,10 +44,8 @@
     gapPx?: number;
   }
 
-  export function create<R extends string>(
-    options: SplitOptions<R>
-  ): Tiles['split'] {
-    const children: Tile[] = [];
+  export function create<R extends string>(options: Options<R>): Tile {
+    const children: BaseTile[] = [];
     const weights: number[] = [];
     const constraints: Array<Constraint[]> = [];
     for (const c of options.children) {
@@ -57,7 +55,7 @@
     }
     return {
       id: crypto.randomUUID(),
-      type: 'split',
+      type: TILE_TYPE,
       children,
       weights,
       constraints,
@@ -67,21 +65,19 @@
     };
   }
 
-  type SplitContext<R extends string = string> = {
+  export type Context<R extends string> = {
     resizer?: Registry<
       R,
-      | Snippet<
-          [Draggable<unknown, unknown, TilePlatform>, Tiles['split'], number]
-        >
+      | Snippet<[Draggable<unknown, unknown, TilePlatform>, Tile, number]>
       | undefined
     >;
   };
 
-  const [getContext, setContext, hasContext] = createContext<SplitContext>();
+  const [getContext, setContext, hasContext] = createContext<Context<string>>();
 
   export { setContext };
 
-  export function setup<R extends string>(ctx: SplitContext<R>) {
+  export function setup<R extends string>(ctx: Context<R>) {
     setContext(ctx);
     return create<R>;
   }
@@ -94,11 +90,12 @@
     return s;
   }
 
-  export function onRemoveChild(
-    ctx: TilerContext,
-    tile: Tiles['split'],
-    i: number
-  ) {
+  type HookContext = Pick<
+    TilerContext<TileDefinitions, TileDnd>,
+    'remove' | 'replace'
+  >;
+
+  export function onRemoveChild(ctx: HookContext, tile: Tile, i: number) {
     const previousLength = tile.children.length;
     tile.children.splice(i, 1);
     tile.weights.splice(i, 1);
@@ -118,19 +115,19 @@
     }
   }
 
-  export function onClear(_ctx: TilerContext, _tile: Tiles['split']) {}
+  export function onClear(_ctx: unknown, _tile: Tile) {}
 
   export function onInsert(
-    _ctx: TilerContext,
-    tile: Tiles['split'],
+    _ctx: unknown,
+    tile: Tile,
     index: number,
     {
       children,
       constraints = children.map(() => []),
       weights = children.map(() => 1),
-    }: TileInsertData<'split'>
+    }: InsertData
   ) {
-    insertWithDeduplication<'split'>(tile, index, {
+    insertWithDeduplication(tile, index, {
       children,
       constraints,
       weights,
@@ -233,7 +230,7 @@
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 
-  let { tile, child }: TileProps<'split'> = $props();
+  let { tile, child }: TileProps<Tile> = $props();
 
   const splitCtx = hasContext() ? getContext() : undefined;
   const dndCtx = createDnd({

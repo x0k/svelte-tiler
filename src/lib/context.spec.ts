@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
-import { TilerContext } from './context.js';
-import type { Tile, Tiles } from './model.js';
+import { TilerContext, type TileDefinitions } from './context.svelte.js';
+import type { TileDnd } from './dnd/index.js';
+import type { Tile } from './model.js';
 import * as Leaf from './tiles/leaf.svelte';
 import * as Split from './tiles/split.svelte';
 import * as STabs from './tiles/stabs.svelte';
 import * as Tabs from './tiles/tabs.svelte';
 
-function leaf(name: string): Tiles['leaf'] {
+function leaf(name: string): Leaf.Tile {
   return {
     id: name,
     type: 'leaf',
@@ -16,7 +17,7 @@ function leaf(name: string): Tiles['leaf'] {
   };
 }
 
-function tabs(children: Tile[]): Tiles['tabs'] {
+function tabs(children: Tile[]): Tabs.Tile {
   return {
     id: 'tabs',
     type: 'tabs',
@@ -28,7 +29,7 @@ function tabs(children: Tile[]): Tiles['tabs'] {
   };
 }
 
-function split(children: Tile[]): Tiles['split'] {
+function split(children: Tile[]): Split.Tile {
   return {
     id: 'split',
     type: 'split',
@@ -40,11 +41,21 @@ function split(children: Tile[]): Tiles['split'] {
   };
 }
 
-function createContext(layout: Tile) {
-  const current = { tile: layout };
+type TestTile = Leaf.Tile | Split.Tile | STabs.Tile | Tabs.Tile;
+
+function createOperation(): TileOperation {
+  // TileOperation carries an opaque brand; context metadata only keys by object
+  // identity in these tests.
+  return {} as TileOperation;
+}
+
+function createContext(layout: TestTile) {
+  const current: { tile: Tile } = { tile: layout };
   const finishHandlers = new Set<
     (event: { type: 'finish'; op: TileOperation }) => void
   >();
+  // TileDnd is an opaque branded context; only the finish subscription is
+  // needed to exercise deferred normalization.
   const dnd = {
     on(
       type: string,
@@ -59,12 +70,7 @@ function createContext(layout: Tile) {
   } as never;
   const ctx = new TilerContext({
     dnd,
-    definitions: {
-      leaf: Leaf,
-      split: Split,
-      stabs: STabs,
-      tabs: Tabs,
-    },
+    definitions: [Leaf, Split, STabs, Tabs],
   });
   ctx.registerTile(
     layout,
@@ -81,7 +87,9 @@ function createContext(layout: Tile) {
   return { ctx, current, finish };
 }
 
-type TileOperation = Parameters<TilerContext['removeTileDragSource']>[0];
+type TileOperation = Parameters<
+  TilerContext<TileDefinitions, TileDnd>['removeTileDragSource']
+>[0];
 
 describe('TilerContext tile registration', () => {
   test('rejects mounting the same tile more than once', () => {
@@ -114,7 +122,7 @@ describe('TilerContext source removal', () => {
     ctx.registerTile(source, root, 1);
     ctx.registerTile(child, source, 2);
     ctx.registerTile(sibling, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: source.id,
@@ -125,7 +133,7 @@ describe('TilerContext source removal', () => {
     expect(root.children).toEqual([source, sibling]);
     expect(source.children).toEqual([]);
 
-    ctx.insertInto<'tabs'>(source, 0, {
+    ctx.insertInto(source, 0, {
       titles: [child.id],
       children: [child],
     });
@@ -145,7 +153,7 @@ describe('TilerContext source removal', () => {
     ctx.registerTile(source, root, 1);
     ctx.registerTile(child, source, 2);
     ctx.registerTile(sibling, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: source.id,
@@ -165,7 +173,7 @@ describe('TilerContext source removal', () => {
     const root = tabs([child]);
     const { ctx, current, finish } = createContext(root);
     ctx.registerTile(child, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: root.id,
@@ -190,13 +198,13 @@ describe('TilerContext source removal', () => {
     const root = tabs([child]);
     const { ctx, current, finish } = createContext(root);
     ctx.registerTile(child, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: root.id,
       childId: child.id,
     });
-    ctx.insertInto<'tabs'>(root, 0, {
+    ctx.insertInto(root, 0, {
       titles: [child.id],
       children: [child],
     });
@@ -213,7 +221,7 @@ describe('TilerContext source removal', () => {
     const { ctx, current, finish } = createContext(root);
     ctx.registerTile(first, root, 1);
     ctx.registerTile(second, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: root.id,
@@ -223,7 +231,7 @@ describe('TilerContext source removal', () => {
     expect(current.tile).toBe(root);
     expect(root.children).toEqual([second]);
 
-    ctx.insertInto<'split'>(root, 0, {
+    ctx.insertInto(root, 0, {
       children: [first],
       constraints: [[]],
       weights: [1],
@@ -241,7 +249,7 @@ describe('TilerContext source removal', () => {
     const { ctx, current, finish } = createContext(root);
     ctx.registerTile(first, root, 1);
     ctx.registerTile(second, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: root.id,
@@ -258,7 +266,7 @@ describe('TilerContext source removal', () => {
     const root = tabs([child]);
     const { ctx, current, finish } = createContext(root);
     ctx.registerTile(child, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: root.id,
@@ -286,7 +294,7 @@ describe('TilerContext source removal', () => {
     ctx.registerTile(source, root, 1);
     ctx.registerTile(child, source, 2);
     ctx.registerTile(sibling, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: source.id,
@@ -310,7 +318,7 @@ describe('TilerContext source removal', () => {
     const root = tabs([child]);
     const { ctx, current, finish } = createContext(root);
     ctx.registerTile(child, root, 1);
-    const op = {} as TileOperation;
+    const op = createOperation();
 
     ctx.removeTileDragSource(op, {
       parentTileId: root.id,

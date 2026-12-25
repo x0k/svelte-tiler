@@ -1,32 +1,30 @@
 <script lang="ts" module>
   import { createContext, type Snippet } from 'svelte';
 
-  import type { TilerContext } from '#lib/context.js';
+  import type { TileDefinitions, TilerContext } from '#lib/context.svelte.js';
+  import type { TileDnd } from '#lib/dnd/index.js';
   import {
     insertWithDeduplication,
-    type Tile,
+    type Tile as BaseTile,
+    type TileBase,
     type TileInsertData,
     type TileProps,
-    type Tiles,
   } from '#lib/model.js';
   import type { Registry } from '#lib/shared/registry.js';
 
-  declare module '../model.js' {
-    interface TileRegistry {
-      stabs: {
-        titles: string[];
-        selectedTab: number;
-        bar: string;
-        content?: string;
-      };
-    }
-    interface TileInsertRequirements {
-      stabs: 'titles';
-    }
+  export const TILE_TYPE = 'stabs' as const;
+
+  export interface Tile extends TileBase<typeof TILE_TYPE, 'titles'> {
+    titles: string[];
+    selectedTab: number;
+    bar: string;
+    content?: string;
   }
 
-  export interface STabsOptions<B extends string, C extends string> {
-    tabs: [string, Tile][];
+  export type InsertData = TileInsertData<Tile>;
+
+  export interface Options<B extends string, C extends string> {
+    tabs: [string, BaseTile][];
     /** @default 0 */
     selectedTab?: number;
     bar: B;
@@ -34,9 +32,9 @@
   }
 
   export function create<B extends string, C extends string>(
-    options: STabsOptions<B, C>
-  ): Tiles['stabs'] {
-    const children: Tile[] = [];
+    options: Options<B, C>
+  ): Tile {
+    const children: BaseTile[] = [];
     const titles: string[] = [];
     for (const tab of options.tabs) {
       titles.push(tab[0]);
@@ -44,7 +42,7 @@
     }
     return {
       id: crypto.randomUUID(),
-      type: 'stabs',
+      type: TILE_TYPE,
       titles,
       children,
       bar: options.bar,
@@ -53,31 +51,27 @@
     };
   }
 
-  type ContentSnippet = Snippet<
-    [Snippet<[]>, Tiles['stabs'], Tile | undefined]
-  >;
+  type ContentSnippet = Snippet<[Snippet<[]>, Tile, BaseTile | undefined]>;
 
-  interface STabsContext<B extends string = string, C extends string = string> {
-    bars: Registry<B, Snippet<[Tiles['stabs'], Tile | undefined]> | undefined>;
+  export interface Context<B extends string, C extends string> {
+    bars: Registry<B, Snippet<[Tile, BaseTile | undefined]> | undefined>;
     content?: Registry<C, ContentSnippet | undefined>;
   }
 
-  const [getContext, setContext] = createContext<STabsContext>();
+  const [getContext, setContext] = createContext<Context<string, string>>();
 
   export { setContext };
 
   export function setup<B extends string, C extends string>(
-    ctx: STabsContext<B, C>
+    ctx: Context<B, C>
   ) {
     setContext(ctx);
     return create<B, C>;
   }
 
-  export function onRemoveChild(
-    ctx: TilerContext,
-    tile: Tiles['stabs'],
-    i: number
-  ) {
+  type HookContext = Pick<TilerContext<TileDefinitions, TileDnd>, 'remove'>;
+
+  export function onRemoveChild(ctx: HookContext, tile: Tile, i: number) {
     const updateSelection = tile.selectedTab >= i;
     tile.children.splice(i, 1);
     tile.titles.splice(i, 1);
@@ -91,7 +85,7 @@
     }
   }
 
-  export function onClear(_ctx: TilerContext, tile: Tiles['stabs']) {
+  export function onClear(_ctx: unknown, tile: Tile) {
     if (tile.children.length > 0) {
       tile.selectedTab = -1;
       tile.children.length = 0;
@@ -100,12 +94,12 @@
   }
 
   export function onInsert(
-    _ctx: TilerContext,
-    tile: Tiles['stabs'],
+    _ctx: unknown,
+    tile: Tile,
     i: number,
-    data: TileInsertData<'stabs'>
+    data: InsertData
   ) {
-    tile.selectedTab = insertWithDeduplication<'stabs'>(tile, i, {
+    tile.selectedTab = insertWithDeduplication(tile, i, {
       titles: data.titles,
       children: data.children,
     });
@@ -113,7 +107,7 @@
 </script>
 
 <script lang="ts">
-  let { tile, child, parent }: TileProps<'stabs'> = $props();
+  let { tile, child, parent }: TileProps<Tile> = $props();
 
   const tabsCtx = getContext();
 

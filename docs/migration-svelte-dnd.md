@@ -139,7 +139,11 @@ from its parent tile before the target's `onDrop` runs — and record the
 metadata the bundled tiles need:
 
 ```ts
-import { createTileDraggable, createTileDroppable } from 'svelte-tiler';
+import {
+  createTileDraggable,
+  createTileDroppable,
+  type Tile,
+} from 'svelte-tiler';
 
 const draggable = createTileDraggable(ctx, {
   id: t.id,
@@ -216,7 +220,10 @@ After:
 
 ```svelte
 <script lang="ts">
-  let { tile, child }: TileProps<'tabs'> = $props();
+  import type { TileProps } from 'svelte-tiler';
+  import type * as Tabs from 'svelte-tiler/tiles/tabs.svelte';
+
+  let { tile, child }: TileProps<Tabs.Tile> = $props();
 </script>
 
 {#each tile.children as childTile (childTile.id)}

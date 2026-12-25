@@ -2,7 +2,6 @@ import type {
   Program,
   ImportDeclaration,
   ImportSpecifier,
-  ImportDefaultSpecifier,
   ImportNamespaceSpecifier,
   Literal,
   Identifier,
@@ -10,116 +9,134 @@ import type {
 import type { AST } from 'svelte/compiler';
 import { walk } from 'zimmerframe';
 
-interface TypedImportSpecifier extends ImportSpecifier {
-  importKind?: 'type' | 'value';
+type ImportKind = 'type' | 'value';
+
+interface SvelteImportSpecifier extends ImportSpecifier {
+  importKind?: ImportKind;
 }
 
-interface TypedImportDeclaration extends ImportDeclaration {
-  importKind?: 'type' | 'value';
+interface SvelteImportDeclaration extends ImportDeclaration {
+  importKind?: ImportKind;
 }
 
-interface CollectedSpecifier {
-  type: 'ImportSpecifier' | 'ImportNamespaceSpecifier';
-  imported?: Identifier;
-  local: Identifier;
-  importKind: 'type' | 'value';
+type CollectedSpecifier =
+  | {
+      type: 'ImportSpecifier';
+      imported: Identifier | Literal;
+      local: Identifier;
+      importKind: ImportKind;
+    }
+  | {
+      type: 'ImportNamespaceSpecifier';
+      local: Identifier;
+      importKind: ImportKind;
+    };
+
+function importKindOf(node: object): ImportKind | undefined {
+  if ('importKind' in node) {
+    const kind = node.importKind;
+    if (kind === 'type' || kind === 'value') {
+      return kind;
+    }
+  }
+  return undefined;
 }
 
 export function transformTileImports(ast: Program): Program {
   const libImportSpecifiers: CollectedSpecifier[] = [];
-  const nodesToRemove = new Set<ImportDeclaration>();
+  const nodesToRemove = new Set<object>();
   let firstLibImportIndex = -1;
 
   walk<AST.SvelteNode, null>(ast, null, {
-    ImportDeclaration(node: TypedImportDeclaration) {
-      const source = (node.source as Literal).value as string;
+    ImportDeclaration(node: SvelteImportDeclaration) {
+      if (typeof node.source.value !== 'string') {
+        return;
+      }
+      const source = node.source.value;
 
       if (source.startsWith('#lib/shared/')) {
         const newSource = source
           .replace('#lib', 'svelte-tiler')
           .replace(/\.js$/, '');
 
-        (node.source as Literal).value = newSource;
-        if ((node.source as Literal).raw) {
-          (node.source as Literal).raw = `'${newSource}'`;
+        node.source.value = newSource;
+        if (node.source.raw) {
+          node.source.raw = `'${newSource}'`;
         }
       } else if (source.startsWith('#lib/')) {
         if (firstLibImportIndex === -1) {
-          firstLibImportIndex = ast.body.indexOf(node as any);
+          firstLibImportIndex = ast.body.indexOf(node);
         }
 
-        const isTypeImport = node.importKind === 'type';
+        const isTypeImport = importKindOf(node) === 'type';
 
-        node.specifiers.forEach((spec) => {
+        for (const spec of node.specifiers) {
           if (spec.type === 'ImportDefaultSpecifier') {
-            const defaultSpec = spec as ImportDefaultSpecifier;
             libImportSpecifiers.push({
               type: 'ImportSpecifier',
               imported: {
                 type: 'Identifier',
-                name: defaultSpec.local.name,
+                name: spec.local.name,
               },
               local: {
                 type: 'Identifier',
-                name: defaultSpec.local.name,
+                name: spec.local.name,
               },
               importKind: isTypeImport ? 'type' : 'value',
             });
           } else if (spec.type === 'ImportSpecifier') {
-            const namedSpec = spec as TypedImportSpecifier;
             libImportSpecifiers.push({
               type: 'ImportSpecifier',
-              imported: namedSpec.imported as Identifier,
-              local: namedSpec.local,
+              imported: spec.imported,
+              local: spec.local,
               importKind: isTypeImport
                 ? 'type'
-                : namedSpec.importKind || 'value',
+                : (importKindOf(spec) ?? 'value'),
             });
           } else if (spec.type === 'ImportNamespaceSpecifier') {
-            const namespaceSpec = spec as ImportNamespaceSpecifier;
             libImportSpecifiers.push({
               type: 'ImportNamespaceSpecifier',
-              local: namespaceSpec.local,
+              local: spec.local,
               importKind: isTypeImport ? 'type' : 'value',
             });
           }
-        });
+        }
 
         nodesToRemove.add(node);
       }
     },
   });
 
-  ast.body = ast.body.filter(
-    (node) => !nodesToRemove.has(node as ImportDeclaration)
-  );
+  ast.body = ast.body.filter((node) => !nodesToRemove.has(node));
 
   if (libImportSpecifiers.length > 0) {
-    const typeSpecs: ImportSpecifier[] = [];
+    const typeSpecs: SvelteImportSpecifier[] = [];
     const valueSpecs: (ImportSpecifier | ImportNamespaceSpecifier)[] = [];
 
-    libImportSpecifiers.forEach((spec) => {
-      const specifier: ImportSpecifier | ImportNamespaceSpecifier =
-        spec.type === 'ImportNamespaceSpecifier'
-          ? {
-              type: 'ImportNamespaceSpecifier',
-              local: spec.local,
-            }
-          : {
-              type: 'ImportSpecifier',
-              imported: spec.imported!,
-              local: spec.local,
-            };
+    for (const spec of libImportSpecifiers) {
+      if (spec.type === 'ImportNamespaceSpecifier') {
+        valueSpecs.push({
+          type: 'ImportNamespaceSpecifier',
+          local: spec.local,
+        });
+        continue;
+      }
 
-      if (spec.importKind === 'type' && spec.type === 'ImportSpecifier') {
+      const specifier: ImportSpecifier = {
+        type: 'ImportSpecifier',
+        imported: spec.imported,
+        local: spec.local,
+      };
+
+      if (spec.importKind === 'type') {
         typeSpecs.push({
-          ...(specifier as ImportSpecifier),
+          ...specifier,
           importKind: 'type',
-        } as ImportSpecifier);
+        });
       } else {
         valueSpecs.push(specifier);
       }
-    });
+    }
 
     const allSpecifiers = [...valueSpecs, ...typeSpecs];
 
@@ -138,7 +155,7 @@ export function transformTileImports(ast: Program): Program {
 
     let removedBefore = 0;
     for (let i = 0; i < firstLibImportIndex; i++) {
-      if (nodesToRemove.has(ast.body[i] as ImportDeclaration)) {
+      if (nodesToRemove.has(ast.body[i])) {
         removedBefore++;
       }
     }

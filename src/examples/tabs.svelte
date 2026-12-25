@@ -10,12 +10,10 @@
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 
-  import { Tiler, type Tile, type Tiles } from '#lib/index.js';
+  import { Tiler, type Tile } from '#lib/index.js';
   import { fromConstant } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Tabs from '#lib/tiles/tabs.svelte';
-
-  import * as tiles from './tiles.js';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
   // Override app context
@@ -60,10 +58,10 @@
 </script>
 
 <div class="tabs" bind:this={portalEl}>
-  <Tiler bind:layout definitions={{ ...tiles, leaf: Leaf, tabs: Tabs }} {dnd} />
+  <Tiler bind:layout definitions={[Leaf, Tabs]} {dnd} />
 </div>
 
-{#snippet leaf(tile: Tiles['leaf'])}
+{#snippet leaf(tile: Leaf.Tile)}
   {tile.name}
 {/snippet}
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { getTilerContext } from './context.js';
+  import { getTilerContext } from './context.svelte.js';
   import type { Tile } from './model.js';
   import TileRenderer from './tile-renderer.svelte';
 
@@ -44,4 +44,4 @@
   <TileRenderer tile={childTile} parent={currentTile} depth={depth + 1} />
 {/snippet}
 
-<TileComponent tile={currentTile as never} {parent} {child} />
+<TileComponent tile={currentTile} {parent} {child} />

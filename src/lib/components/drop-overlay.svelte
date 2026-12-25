@@ -1,5 +1,6 @@
 <script lang="ts" module>
   export type {
+    CreateDropOverlayBaseOptions,
     CreateDropOverlayOptions,
     DropGeometry,
     DropOverlayDropContext,
@@ -15,24 +16,26 @@
 <script lang="ts" generics="Accepted extends Tile, Action = DropParts">
   import type { Snippet } from 'svelte';
 
-  import { getTilerContext } from '../context.js';
+  import { getTilerContext } from '../context.svelte.js';
+  import { createDropOverlayWithOptionalResolve } from '../dnd/drop-overlay.svelte.js';
   import {
-    createDropOverlay,
-    type CreateDropOverlayOptions,
+    type CreateDropOverlayBaseOptions,
+    type DropOverlayResolveOptions,
     type DropOverlayState,
     type DropParts,
   } from '../dnd/index.js';
   import type { Tile } from '../model.js';
 
-  type Props = Omit<CreateDropOverlayOptions<Accepted, Action>, 'id'> & {
-    children: Snippet<[DropOverlayState<Action>]>;
-  };
+  type Props = Omit<CreateDropOverlayBaseOptions<Accepted, Action>, 'id'> &
+    DropOverlayResolveOptions<Accepted, Action> & {
+      children: Snippet<[DropOverlayState<Action>]>;
+    };
 
   let props: Props = $props();
   const id = $props.id();
   const ctx = getTilerContext();
 
-  const overlay = createDropOverlay<Accepted, Action>(ctx, {
+  const overlay = createDropOverlayWithOptionalResolve<Accepted, Action>(ctx, {
     id,
     get tile() {
       return props.tile;

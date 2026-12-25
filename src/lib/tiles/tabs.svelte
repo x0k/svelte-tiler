@@ -4,11 +4,13 @@
   import { createAttachmentKey } from 'svelte/attachments';
   import type { HTMLAttributes } from 'svelte/elements';
 
-  import type { TilerContext } from '#lib/context.js';
+  import type { TileDefinitions, TilerContext } from '#lib/context.svelte.js';
   import {
     insertWithDeduplication,
-    type Tile,
-    type Tiles,
+    type Tile as BaseTile,
+    type TileBase,
+    type TileInsertData,
+    type TileProps,
   } from '#lib/model.js';
   import type { Registry } from '#lib/shared/registry.js';
   import { type Direction, DEFAULT_EDGE_RATIO } from '#lib/shared/spatial.js';
@@ -17,30 +19,27 @@
 
   export type HeadersDirection = Direction | 'none';
 
-  declare module '../model.js' {
-    interface TileRegistry {
-      tabs: {
-        titles: string[];
-        selectedTab: number;
-        headersDirection: HeadersDirection;
-        // TODO: Make required in v1
-        edgeRatio?: number;
-        actions?: string;
-        tabHeader?: string;
-        empty?: string;
-      };
-    }
-    interface TileInsertRequirements {
-      tabs: 'titles';
-    }
+  export const TILE_TYPE = 'tabs' as const;
+
+  export interface Tile extends TileBase<typeof TILE_TYPE, 'titles'> {
+    titles: string[];
+    selectedTab: number;
+    headersDirection: HeadersDirection;
+    // TODO: Make required in v1
+    edgeRatio?: number;
+    actions?: string;
+    tabHeader?: string;
+    empty?: string;
   }
 
-  export interface TabsOptions<
+  export type InsertData = TileInsertData<Tile>;
+
+  export interface Options<
     H extends string,
     E extends string,
     A extends string,
   > {
-    tabs: [string, Tile][];
+    tabs: [string, BaseTile][];
     /** @default "none" */
     headersDirection?: HeadersDirection;
     edgeRatio?: number;
@@ -54,9 +53,9 @@
   export const DRAGGABLE_ATTACHMENT_KEY = createAttachmentKey();
 
   export function create<H extends string, E extends string, A extends string>(
-    options: TabsOptions<H, E, A>
-  ): Tiles['tabs'] {
-    const children: Tile[] = [];
+    options: Options<H, E, A>
+  ): Tile {
+    const children: BaseTile[] = [];
     const titles: string[] = [];
     for (const tab of options.tabs) {
       titles.push(tab[0]);
@@ -64,7 +63,7 @@
     }
     return {
       id: crypto.randomUUID(),
-      type: 'tabs',
+      type: TILE_TYPE,
       children,
       titles,
       edgeRatio: options.edgeRatio ?? DEFAULT_EDGE_RATIO,
@@ -76,47 +75,44 @@
     };
   }
 
-  interface SplitOptions {
+  interface ApplySplitOptions {
     type: Direction;
-    parent: Tile | undefined;
-    pivot: Tiles['tabs'];
+    parent: BaseTile | undefined;
+    pivot: Tile;
     offset: number;
-    adjacent: Tiles['tabs'];
+    adjacent: Tile;
   }
 
-  interface TabsContext<
-    H extends string = string,
-    E extends string = string,
-    A extends string = string,
+  export interface Context<
+    H extends string,
+    E extends string,
+    A extends string,
   > {
-    applySplit?: (options: SplitOptions) => void;
-    actions?: Registry<A, Snippet<[Tiles['tabs']]> | undefined>;
+    applySplit?: (options: ApplySplitOptions) => void;
+    actions?: Registry<A, Snippet<[Tile]> | undefined>;
     headers?: Registry<
       H,
-      | Snippet<
-          [HTMLAttributes<HTMLElement>, Tiles['tabs'], number, TileDraggable]
-        >
+      | Snippet<[HTMLAttributes<HTMLElement>, Tile, number, TileDraggable]>
       | undefined
     >;
-    empty?: Registry<E, Snippet<[Tiles['tabs']]> | undefined>;
+    empty?: Registry<E, Snippet<[Tile]> | undefined>;
   }
 
-  const [getContext, setContext, hasContext] = createContext<TabsContext>();
+  const [getContext, setContext, hasContext] =
+    createContext<Context<string, string, string>>();
 
   export { setContext };
 
   export function setup<H extends string, E extends string, A extends string>(
-    ctx: TabsContext<H, E, A>
+    ctx: Context<H, E, A>
   ) {
     setContext(ctx);
     return create<H, E, A>;
   }
 
-  export function onRemoveChild(
-    ctx: TilerContext,
-    tile: Tiles['tabs'],
-    i: number
-  ) {
+  type HookContext = Pick<TilerContext<TileDefinitions, TileDnd>, 'remove'>;
+
+  export function onRemoveChild(ctx: HookContext, tile: Tile, i: number) {
     const updateSelection = tile.selectedTab >= i;
     tile.children.splice(i, 1);
     tile.titles.splice(i, 1);
@@ -130,7 +126,7 @@
     }
   }
 
-  export function onClear(_ctx: TilerContext, tile: Tiles['tabs']) {
+  export function onClear(_ctx: unknown, tile: Tile) {
     if (tile.children.length > 0) {
       tile.selectedTab = -1;
       tile.children.length = 0;
@@ -139,12 +135,12 @@
   }
 
   export function onInsert(
-    _ctx: TilerContext,
-    tile: Tiles['tabs'],
+    _ctx: unknown,
+    tile: Tile,
     i: number,
-    data: TileInsertData<'tabs'>
+    data: InsertData
   ) {
-    tile.selectedTab = insertWithDeduplication<'tabs'>(tile, i, {
+    tile.selectedTab = insertWithDeduplication(tile, i, {
       titles: data.titles,
       children: data.children,
     });
@@ -162,23 +158,21 @@
     payloadOf,
   } from '@x0k/svelte-dnd';
 
-  import { getTilerContext } from '#lib/context.js';
+  import { getTilerContext } from '#lib/context.svelte.js';
   import {
     createDropOverlay,
     createTileDraggable,
     createTileDroppable,
-    createTileTypeGuard,
-    type DropOverlayDropContext,
     type DropParts,
+    type TileDnd,
     type TileDraggable,
     type TileDroppable,
     type TileOperation,
     type TilePlatform,
   } from '#lib/dnd/index.js';
-  import type { TileInsertData, TileProps } from '#lib/model.js';
   import { getRectParts, type EdgePart } from '#lib/shared/spatial.js';
 
-  let { tile, parent, child }: TileProps<'tabs'> = $props();
+  let { tile, parent, child }: TileProps<Tile> = $props();
 
   // Scope entity ids to this component instance so multiple mounted tabs
   // tiles don't replace each other's registrations.
@@ -204,16 +198,17 @@
     (tile.empty !== undefined && tabsCtx?.empty?.get(tile.empty)) || undefined
   );
 
-  const acceptsTabsData = createTileTypeGuard('tabs');
+  const acceptsTabsData = (data: BaseTile): data is Tile =>
+    data.type === TILE_TYPE;
 
   function acceptsTabs(
     draggable: TileDraggable
-  ): draggable is Draggable<Tiles['tabs'], Tile, TilePlatform> {
+  ): draggable is Draggable<Tile, BaseTile, TilePlatform> {
     return acceptsTabsData(payloadOf(draggable));
   }
 
-  function snapshotTabs(data: Tiles['tabs']): Tiles['tabs'] {
-    return $state.snapshot(data) as unknown as Tiles['tabs'];
+  function snapshotTabs(data: Tile): Tile {
+    return $state.snapshot(data);
   }
 
   class SegmentedState {
@@ -229,7 +224,7 @@
   // Non-reactive identity caches: the $state fields carry the reactivity.
   const segmentedStates = new Map<string, SegmentedState>();
 
-  function createTabDraggable(t: Tile, payload: Tiles['tabs']): TileDraggable {
+  function createTabDraggable(t: BaseTile, payload: Tile): TileDraggable {
     return createTileDraggable(ctx, {
       id: tabDraggableId(t.id),
       parentTileId: tile.id,
@@ -284,12 +279,12 @@
   }
 
   function createSimpleTabsDroppable() {
-    return createTileDroppable<Tiles['tabs']>(ctx, {
+    return createTileDroppable(ctx, {
       id: spacerDroppableId,
       getOwnerTileId: () => tile.id,
       accepts: acceptsTabs,
       onDrop({ data }) {
-        ctx.insertInto<'tabs'>(tile, tile.children.length, snapshotTabs(data));
+        ctx.insertInto(tile, tile.children.length, snapshotTabs(data));
       },
     });
   }
@@ -298,7 +293,7 @@
     const id = tabDroppableId(childId);
     const state = segmentedState(id);
     const ratio = tile.headersDirection === 'none' ? 0 : 0.5;
-    const droppable = createTileDroppable<Tiles['tabs']>(ctx, {
+    const droppable = createTileDroppable(ctx, {
       id,
       getOwnerTileId: () => tile.id,
       accepts: acceptsTabs,
@@ -324,13 +319,13 @@
         ) {
           i++;
         }
-        ctx.insertInto<'tabs'>(tile, i, tabs);
+        ctx.insertInto(tile, i, tabs);
       },
     });
     return { droppable, state };
   }
 
-  const contentOverlay = createDropOverlay<Tiles['tabs'], DropParts>(ctx, {
+  const contentOverlay = createDropOverlay<Tile, DropParts>(ctx, {
     get tile() {
       return tile;
     },
@@ -339,12 +334,7 @@
     get edgeRatio() {
       return tabsCtx?.applySplit ? (tile.edgeRatio ?? DEFAULT_EDGE_RATIO) : 0;
     },
-    onDrop({
-      action: { hpart, vpart },
-      data,
-      source,
-      sourceIndex,
-    }: DropOverlayDropContext<Tiles['tabs'], DropParts>) {
+    onDrop({ action: { hpart, vpart }, data, source, sourceIndex }) {
       const tabs = snapshotTabs(data);
       const isCenter = hpart === 'center' && vpart === 'center';
       if (isCenter) {
@@ -352,7 +342,7 @@
         if (i < 0 && source?.parentTileId === tile.id) {
           i = sourceIndex ?? tile.children.length;
         }
-        ctx.insertInto<'tabs'>(tile, i < 0 ? tile.children.length : i, tabs);
+        ctx.insertInto(tile, i < 0 ? tile.children.length : i, tabs);
       } else if (tabsCtx?.applySplit) {
         tabsCtx.applySplit({
           parent: parent,
@@ -384,7 +374,7 @@
 
 {#snippet defaultTabHeader(
   props: HTMLAttributes<HTMLElement>,
-  t: Tiles['tabs'],
+  t: Tile,
   index: number
 )}
   <div {...props}>

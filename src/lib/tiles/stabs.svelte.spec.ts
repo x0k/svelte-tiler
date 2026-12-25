@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import type { TilerContext } from '../context.js';
-import type { Tile, Tiles } from '../model.js';
+import type { Tile } from '../model.js';
+import type * as Leaf from './leaf.svelte';
+import type * as STabs from './stabs.svelte';
 import { onClear, onInsert, onRemoveChild } from './stabs.svelte';
 
-function leaf(name: string): Tiles['leaf'] {
+function leaf(name: string): Leaf.Tile {
   return {
     id: name,
     type: 'leaf',
@@ -13,7 +14,7 @@ function leaf(name: string): Tiles['leaf'] {
   };
 }
 
-function stabs(tabs: [string, Tile][], selectedTab = 0): Tiles['stabs'] {
+function stabs(tabs: [string, Tile][], selectedTab = 0): STabs.Tile {
   return {
     id: 'stabs',
     type: 'stabs',
@@ -24,7 +25,7 @@ function stabs(tabs: [string, Tile][], selectedTab = 0): Tiles['stabs'] {
   };
 }
 
-const ctx = {} as TilerContext;
+const ctx = { remove() {} };
 
 describe('stabs tile hooks', () => {
   test('adjusts selectedTab when removing and inserting tabs', () => {
@@ -57,12 +58,12 @@ describe('stabs tile hooks', () => {
 
   test('delegates to the context when its last remaining tab is removed', () => {
     const tile = stabs([['Only', leaf('only')]], 0);
-    let removed: Tiles['stabs'] | undefined;
+    let removed: Tile | undefined;
     const removeCtx = {
-      remove(value: Tiles['stabs']) {
+      remove(value: Tile) {
         removed = value;
       },
-    } as unknown as TilerContext;
+    };
 
     onRemoveChild(removeCtx, tile, 0);
 

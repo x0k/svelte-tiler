@@ -20,6 +20,7 @@
   "files": [
     "dist",
     "!dist/**/*.test.*",
+    "!dist/**/*.test-d.*",
     "!dist/**/*.spec.*"
   ],
   "type": "module",

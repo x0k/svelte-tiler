@@ -66,6 +66,11 @@ export default defineConfig({
           environment: 'node',
           include: ['src/**/*.{test,spec}.{js,ts}'],
           exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+          typecheck: {
+            enabled: true,
+            checker: './test/tsc.mjs',
+            include: ['src/**/*.test-d.ts'],
+          },
         },
       },
     ],
