@@ -7,7 +7,8 @@ import shellscript from '@shikijs/langs/shellscript';
 import svelte from '@shikijs/langs/svelte';
 import ts from '@shikijs/langs/typescript';
 import monokai from '@shikijs/themes/monokai';
-import { marked } from 'marked';
+import vitesseDark from '@shikijs/themes/vitesse-dark';
+import { Marked } from 'marked';
 import markedAlert from 'marked-alert';
 import { format } from 'oxfmt';
 import { createHighlighterCoreSync } from 'shiki/core';
@@ -17,22 +18,37 @@ import type { Plugin } from 'vite';
 
 import { transformTileImports } from './transform-tile-imports.ts';
 
+type ThemeName = 'monokai' | 'vitesse-dark';
+
+function themeFromQuery(query: URLSearchParams): ThemeName {
+  return query.get('theme') === 'vitesse-dark' ? 'vitesse-dark' : 'monokai';
+}
+
 const shiki = createHighlighterCoreSync({
-  themes: [monokai],
+  themes: [monokai, vitesseDark],
   langs: [ts, svelte, shellscript, json, diff],
   engine: createJavaScriptRegexEngine(),
 });
 
-marked.use(markedAlert()).use({
-  renderer: {
-    code({ text, lang }) {
-      return shiki.codeToHtml(text, {
-        lang: lang ?? 'text',
-        theme: 'monokai',
-      });
+function createMarked(theme: ThemeName) {
+  const instance = new Marked();
+  instance.use(markedAlert()).use({
+    renderer: {
+      code({ text, lang }) {
+        return shiki.codeToHtml(text, {
+          lang: lang ?? 'text',
+          theme,
+        });
+      },
     },
-  },
-});
+  });
+  return instance;
+}
+
+const markedByTheme: Record<ThemeName, Marked> = {
+  monokai: createMarked('monokai'),
+  'vitesse-dark': createMarked('vitesse-dark'),
+};
 
 export function shikiImport(): Plugin {
   const virtualModulePrefix = '\0shiki:';
@@ -43,15 +59,20 @@ export function shikiImport(): Plugin {
       if (source.startsWith(virtualModulePrefix)) {
         return source;
       }
-      if (source.endsWith('?shiki')) {
-        const [sourcePath] = source.split('?');
-        if (
-          importer &&
-          (sourcePath.startsWith('./') || sourcePath.startsWith('../'))
-        ) {
-          source = path.resolve(path.dirname(importer), sourcePath);
+      const queryIndex = source.indexOf('?');
+      if (queryIndex >= 0) {
+        const query = new URLSearchParams(source.slice(queryIndex + 1));
+        if (query.has('shiki')) {
+          let sourcePath = source.slice(0, queryIndex);
+          if (
+            importer &&
+            (sourcePath.startsWith('./') || sourcePath.startsWith('../'))
+          ) {
+            sourcePath = path.resolve(path.dirname(importer), sourcePath);
+          }
+          const theme = themeFromQuery(query);
+          return `${virtualModulePrefix}${sourcePath}.shiki.${theme}.js`;
         }
-        return `${virtualModulePrefix}${source}.shiki.js`;
       }
       return null;
     },
@@ -59,7 +80,12 @@ export function shikiImport(): Plugin {
       if (!id.startsWith(virtualModulePrefix)) {
         return null;
       }
-      const filePath = id.slice(virtualModulePrefix.length, -9);
+      const raw = id.slice(virtualModulePrefix.length, -'.js'.length);
+      const marker = '.shiki.';
+      const markerIndex = raw.lastIndexOf(marker);
+      if (markerIndex < 0) return null;
+      const filePath = raw.slice(0, markerIndex);
+      const theme = raw.slice(markerIndex + marker.length) as ThemeName;
       try {
         let code = await readFile(filePath, 'utf-8');
         const ext = filePath.split('.').pop();
@@ -80,7 +106,7 @@ export function shikiImport(): Plugin {
         // }
         const highlighted = shiki.codeToHtml(code, {
           lang,
-          theme: 'monokai',
+          theme,
         });
         return `export default ${JSON.stringify(highlighted)};`;
       } catch (error) {
@@ -134,13 +160,19 @@ export function markedImport(): Plugin {
     name: 'vite-plugin-marked-import',
     enforce: 'pre',
     async load(id) {
-      if (!id.endsWith('?marked')) {
+      const queryIndex = id.indexOf('?');
+      if (queryIndex < 0) {
         return null;
       }
-      const filePath = id.split('?')[0];
+      const query = new URLSearchParams(id.slice(queryIndex + 1));
+      if (!query.has('marked')) {
+        return null;
+      }
+      const filePath = id.slice(0, queryIndex);
       try {
         const content = await readFile(filePath, 'utf-8');
-        const parsed = await marked.parse(content);
+        const parsed =
+          await markedByTheme[themeFromQuery(query)].parse(content);
         return `export default ${JSON.stringify(parsed)};`;
       } catch (error) {
         this.error(`Failed to highlight file: ${filePath}\n${error}`);

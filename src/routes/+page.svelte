@@ -14,8 +14,8 @@
     selectionLock,
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
-  import type { Component } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
+  import { SvelteSet } from 'svelte/reactivity';
   import CodiconClose from '~icons/codicon/close';
   import CodiconCloseAll from '~icons/codicon/close-all';
   import CodiconCopy from '~icons/codicon/copy';
@@ -41,7 +41,15 @@
   import { copyTextToClipboard } from './clipboard.ts';
   import ExplorerNode from './components/explorer-node.svelte';
   import FileIcon from './components/file-icon.svelte';
+  import FolderIcon from './components/folder-icon.svelte';
   import Sidebar from './components/sidebar.svelte';
+  import {
+    exampleContents,
+    examples,
+    files,
+    isExamplePath,
+    isTilePath,
+  } from './docs-data.ts';
   import {
     buildTree,
     getFileExtension,
@@ -49,37 +57,6 @@
     type TreeNode,
   } from './file-tree.ts';
   import { createReplLink } from './repl.ts';
-
-  const files = Object.assign(
-    import.meta.glob(['./docs/*', './*.md'], {
-      base: '../../',
-      import: 'default',
-      query: '?marked',
-    }),
-    import.meta.glob(['./lib/**/*', './examples/*.svelte'], {
-      base: '../',
-      import: 'default',
-      query: '?shiki',
-    }),
-    import.meta.glob('./package.json', {
-      base: '../../',
-      import: 'default',
-      query: '?shiki',
-    })
-  );
-
-  const examples = import.meta.glob<Component>('./examples/*', {
-    base: '../',
-    import: 'default',
-  });
-  const exampleContents = import.meta.glob<string>(
-    ['./examples/*', './lib/tiles/*.svelte'],
-    {
-      base: '../',
-      import: 'default',
-      query: '?example',
-    }
-  );
 
   let portalEl: HTMLDivElement | undefined;
   const dndPlatform = {
@@ -147,14 +124,6 @@
     { type: 'minSize', unit: 'px', value: 160 },
   ];
   const createLeaf = Leaf.setup(fromConstant(leaf));
-  function isExamplePath(path: string) {
-    return (
-      path.startsWith('./examples/') && getFileExtension(path) === 'svelte'
-    );
-  }
-  function isTilePath(path: string) {
-    return path.startsWith('./lib/tiles/');
-  }
   function createFileLeaf(path: string) {
     const leaf = isExamplePath(path)
       ? Split.create({
@@ -286,6 +255,7 @@
   }
 
   const tree = buildTree(files);
+  const openFolders = new SvelteSet<string>();
 
   function handleKeydown(e: KeyboardEvent & { currentTarget: HTMLElement }) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -402,13 +372,25 @@
     }
   }}
   {#if tile.name === 'sidebar'}
-    <Sidebar>
+    <Sidebar
+      canCollapseAll={openFolders.size > 0}
+      onCollapseAll={() => openFolders.clear()}
+    >
       {#each tree as node (node.id)}
         <ExplorerNode
           {node}
+          openIds={openFolders}
           createDraggable={createTreeNodeDraggable}
           {onFileClick}
-        />
+        >
+          {#snippet icon(node: TreeNode, open: boolean)}
+            {#if node.type === 'folder'}
+              <FolderIcon name={node.name} {open} />
+            {:else}
+              <FileIcon extension={getFileExtension(node.name)} />
+            {/if}
+          {/snippet}
+        </ExplorerNode>
       {/each}
     </Sidebar>
   {:else if tile.name.startsWith('example:')}

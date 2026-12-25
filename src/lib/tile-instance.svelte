@@ -24,7 +24,7 @@
   // stable: when the tile is replaced, the outgoing instance must not react to
   // the incoming tile's props while Svelte tears it down.
   const currentTile = untrack(() => tile);
-  const TileComponent = ctx.getTileComponent(currentTile);
+  const TileComponent = untrack(() => ctx.getTileComponent(currentTile));
 
   function replaceRootTile(replacement: Tile) {
     if (!replaceRoot) {
@@ -44,4 +44,16 @@
   <TileRenderer tile={childTile} parent={currentTile} depth={depth + 1} />
 {/snippet}
 
-<TileComponent tile={currentTile} {parent} {child} />
+<!--
+  Tile components mutate their tile node (for example split weights or the
+  selected tab). An internal function binding marks that mutation as shared
+  with the tree owner without making `tile` a reassignable prop; any explicit
+  reassignment is routed through the context as a tile replacement.
+-->
+<TileComponent
+  bind:tile={
+    () => currentTile, (replacement) => ctx.replace(currentTile, replacement)
+  }
+  {parent}
+  {child}
+/>

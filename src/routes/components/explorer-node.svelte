@@ -39,37 +39,49 @@
 
 <script lang="ts">
   import { drag, isDragged } from '@x0k/svelte-dnd';
+  import type { Snippet } from 'svelte';
+  import type { SvelteSet } from 'svelte/reactivity';
   import ChevronDown from '~icons/codicon/chevron-down';
   import ChevronRight from '~icons/codicon/chevron-right';
 
   import type { TileDraggable } from '#lib/index.js';
 
-  import {
-    getFileExtension,
-    type FileNode,
-    type TreeNode,
-  } from '../file-tree.ts';
+  import { type FileNode, type TreeNode } from '../file-tree.ts';
   import ExplorerNode from './explorer-node.svelte';
-  import FileIcon from './file-icon.svelte';
-  import FolderIcon from './folder-icon.svelte';
 
   const {
     node,
     level = 1,
+    indentStep = 10,
+    selectedPath,
+    openIds,
+    icon,
     createDraggable,
     onFileClick,
   }: {
     node: TreeNode;
     level?: number;
+    indentStep?: number;
+    selectedPath?: string;
+    openIds: SvelteSet<string>;
+    icon: Snippet<[TreeNode, boolean]>;
     createDraggable: (node: TreeNode) => TileDraggable;
     onFileClick: (node: FileNode) => void;
   } = $props();
 
-  let open = $state(false);
+  const open = $derived(openIds.has(node.id));
+
+  function toggle() {
+    if (openIds.has(node.id)) {
+      openIds.delete(node.id);
+    } else {
+      openIds.add(node.id);
+    }
+  }
 
   const draggable = $derived(createDraggable(node));
 
-  const padding = $derived(level * 10);
+  const padding = $derived(level * indentStep);
 
   function keyDownHandler(
     e: KeyboardEvent & {
@@ -97,7 +109,7 @@
     {@attach drag(draggable)}
     class="item folder indent"
     style="padding-left: {padding}px"
-    onclick={() => (open = !open)}
+    onclick={toggle}
     role="treeitem"
     aria-expanded={open}
     aria-selected="false"
@@ -112,7 +124,7 @@
       {/if}
     </span>
 
-    <FolderIcon name={node.name} {open} />
+    {@render icon(node, open)}
 
     <span class="label">{node.name}</span>
   </div>
@@ -124,6 +136,10 @@
         {onFileClick}
         node={child}
         level={level + 1}
+        {indentStep}
+        {selectedPath}
+        {openIds}
+        {icon}
       />
     {/each}
   {/if}
@@ -131,16 +147,16 @@
   <div
     {@attach drag(draggable)}
     data-dragged={isDragged(draggable)}
-    class="item file indent"
+    class={{ 'item file indent': true, selected: node.path === selectedPath }}
     role="treeitem"
-    aria-selected="false"
+    aria-selected={node.path === selectedPath}
     tabindex="0"
     style="padding-left: {padding}px"
     onclick={() => onFileClick(node)}
     onkeydown={keyDownHandler}
   >
     <span class="chevron-placeholder"></span>
-    <FileIcon extension={getFileExtension(node.name)} />
+    {@render icon(node, false)}
     <span class="label">{node.name}</span>
   </div>
 {/if}
