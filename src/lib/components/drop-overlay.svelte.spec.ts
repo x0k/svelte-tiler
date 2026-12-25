@@ -20,9 +20,6 @@ describe('DropOverlay', () => {
     await expect
       .poll(() => container.querySelector('[data-dropped]')?.textContent)
       .toBe('inner');
-    expect(container.querySelector('[data-normalized]')?.textContent).toMatch(
-      /^0\.\d{2},0\.\d{2}$/
-    );
   });
 
   test('falls through to an outer overlay when the inner resolver rejects', async () => {

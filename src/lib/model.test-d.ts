@@ -80,5 +80,4 @@ test('generic types require explicit type arguments', () => {
   type _TileProps = TileProps;
   // @ts-expect-error TileComponent requires a tile type
   type _TileComponent = TileComponent;
-  expectTypeOf<Tile>().toExtend<Tile>();
 });

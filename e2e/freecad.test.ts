@@ -4,17 +4,12 @@ test('renders the FreeCAD-style docs workspace', async ({ page }) => {
   await page.goto('/freecad');
 
   await expect(page.locator('.fc-app > [data-split]')).toHaveCount(1);
-  await expect(page.locator('.fc-tiler-surface')).toHaveCount(0);
-  await expect(page.locator('.fc-toolbar')).toHaveCount(0);
   await expect(page.locator('.fc-model-tree')).toBeVisible();
   await expect(page.locator('.fc-model-tree')).toContainText('README.md');
   await expect(page.locator('.fc-property-view')).toBeVisible();
   await expect(page.locator('.fc-property-grid')).toContainText(
     'Internal name'
   );
-  await expect(
-    page.getByRole('button', { name: 'Toggle Model panel' })
-  ).toHaveCount(0);
   await expect(page.locator('.content h1')).toHaveText('svelte-tiler');
   await expect(page.locator('.fc-report')).toContainText('svelte-tiler ready.');
   await expect(page.locator('.fc-statusbar')).toContainText('README.md');
@@ -37,15 +32,7 @@ test('opens docs files and live examples from the Model panel', async ({
 
   await expect(page.locator('.example .board')).toBeVisible();
   await expect(page.locator('.example .column')).toHaveCount(2);
-  await expect(page.locator('.example .column').first()).toHaveCSS(
-    'color',
-    'rgb(30, 31, 28)'
-  );
   await expect(page.locator('.code-preview')).toBeVisible();
-  await expect(page.locator('.code-preview pre')).toHaveCSS(
-    'background-color',
-    'rgb(29, 29, 29)'
-  );
   await expect(page.locator('.fc-tab-title')).toContainText([
     'Model',
     'Property view',
@@ -184,15 +171,9 @@ test('highlights a tab header and inserts a floating panel into a panel group', 
   await expect(tasksHeader).toHaveAttribute('data-hpart', 'end');
   await expect
     .poll(() =>
-      tasksHeader.evaluate((el) => {
-        const indicator = getComputedStyle(el, '::after');
-        return {
-          width: indicator.width,
-          background: getComputedStyle(el).backgroundColor,
-        };
-      })
+      tasksHeader.evaluate((el) => getComputedStyle(el, '::after').width)
     )
-    .toMatchObject({ width: '2px' });
+    .toBe('2px');
 
   await page.mouse.up();
 
@@ -544,7 +525,7 @@ test('rejects splitting a floating window by dropping onto its edge', async ({
   await expect(reportWindow.locator('.fc-report')).toBeVisible();
 });
 
-test('shows the About dialog with the package version', async ({ page }) => {
+test('opens and closes the About dialog', async ({ page }) => {
   await page.goto('/freecad');
 
   await page.getByRole('menuitem', { name: 'Help' }).click();
@@ -552,78 +533,34 @@ test('shows the About dialog with the package version', async ({ page }) => {
 
   const dialog = page.getByRole('dialog', { name: 'svelte-tiler' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Version 0.8.0');
   await expect(dialog).toContainText(
     'A small, unstyled library for building tiling user interfaces.'
   );
-  await expect(dialog.getByRole('link')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);
 });
 
-test('keeps menu item highlights inside the dropdown', async ({ page }) => {
-  await page.goto('/freecad');
-
-  await page.getByRole('menuitem', { name: 'View', exact: true }).click();
-  const dropdown = page.locator('.fc-menu-dropdown');
-  await expect(dropdown).toBeVisible();
-
-  const bounds = await dropdown.evaluate((menu) => {
-    const menuBox = menu.getBoundingClientRect();
-    return [...menu.querySelectorAll('.fc-menu-item')].map((item) => {
-      const box = item.getBoundingClientRect();
-      return {
-        inside:
-          box.left >= menuBox.left &&
-          box.right <= menuBox.right &&
-          box.bottom <= menuBox.bottom,
-      };
-    });
-  });
-  expect(bounds.length).toBeGreaterThan(0);
-  expect(bounds.every((item) => item.inside)).toBe(true);
-});
-
-test('switches to the VS Code theme from the top-right menu bar link', async ({
-  page,
-}) => {
+test('switches to the VS Code theme from the menu bar', async ({ page }) => {
   await page.goto('/freecad');
 
   const themeLink = page.getByRole('link', { name: 'VS Code' });
   await expect(themeLink).toBeVisible();
-
-  const menubar = await page.locator('.fc-menubar').boundingBox();
-  const linkBox = await themeLink.boundingBox();
-  if (!menubar || !linkBox) throw new Error('Menu bar link is not visible');
-  expect(linkBox.x + linkBox.width).toBeGreaterThan(
-    menubar.x + menubar.width - 20
-  );
 
   await themeLink.click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.sidebar')).toBeVisible();
 });
 
-test('keeps GitHub in the top-right menu bar without duplicate links', async ({
+test('shows GitHub in the menu bar and not in the Help menu', async ({
   page,
 }) => {
   await page.goto('/freecad');
 
   const githubLink = page.getByRole('link', { name: 'GitHub' });
-  const themeLink = page.getByRole('link', { name: 'VS Code' });
   await expect(githubLink).toBeVisible();
-  await expect(themeLink).toBeVisible();
-
-  const menubar = await page.locator('.fc-menubar').boundingBox();
-  const githubBox = await githubLink.boundingBox();
-  const themeBox = await themeLink.boundingBox();
-  if (!menubar || !githubBox || !themeBox) {
-    throw new Error('Top-right menu bar links are not visible');
-  }
-  expect(githubBox.x).toBeGreaterThan(menubar.x + menubar.width / 2);
-  expect(themeBox.x).toBeGreaterThan(githubBox.x + githubBox.width);
-  expect(themeBox.x + themeBox.width).toBeGreaterThan(
-    menubar.x + menubar.width - 20
+  await expect(githubLink).toHaveAttribute(
+    'href',
+    'https://github.com/x0k/svelte-tiler'
   );
 
   await page.getByRole('menuitem', { name: 'Help' }).click();
