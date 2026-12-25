@@ -109,8 +109,7 @@
     background: #424242;
   }
 
-  .fc-menu-dropdown,
-  .fc-submenu-dropdown {
+  .fc-menu-dropdown {
     position: absolute;
     z-index: 450;
     min-width: 225px;
@@ -121,18 +120,8 @@
     border: 1px solid #111111;
     border-radius: 0;
     box-shadow: 3px 4px 10px rgba(0, 0, 0, 0.55);
-  }
-
-  .fc-menu-dropdown {
     top: 100%;
     left: 0;
-  }
-
-  .fc-submenu-dropdown {
-    top: -5px;
-    left: 100%;
-    z-index: 460;
-    min-width: 195px;
   }
 
   .fc-menu-item {
@@ -176,14 +165,6 @@
     height: 1px;
     margin: 4px 0;
     background: #505050;
-  }
-
-  .fc-submenu {
-    position: relative;
-  }
-
-  .fc-submenu-trigger {
-    justify-content: space-between;
   }
 
   .fc-menubar-actions {

@@ -8,30 +8,22 @@
 
   const { workspace }: { workspace: FreecadWorkspace } = $props();
 
-  type MenuId = 'file' | 'edit' | 'view' | 'tools' | 'windows' | 'help';
+  type MenuId = 'view' | 'tools' | 'help';
 
   let openMenu = $state<MenuId | undefined>(undefined);
-  let panelsOpen = $state(false);
 
   function toggleMenu(id: MenuId) {
-    if (openMenu === id) {
-      openMenu = undefined;
-      return;
-    }
-    openMenu = id;
-    panelsOpen = false;
+    openMenu = openMenu === id ? undefined : id;
   }
 
   function hoverMenu(id: MenuId) {
     if (openMenu && openMenu !== id) {
       openMenu = id;
-      panelsOpen = false;
     }
   }
 
   function closeMenus() {
     openMenu = undefined;
-    panelsOpen = false;
   }
 
   function onWindowClick(e: MouseEvent) {
@@ -60,78 +52,6 @@
   <div class="fc-menu-root">
     <button
       type="button"
-      class="fc-menu-top {openMenu === 'file' ? 'active' : ''}"
-      role="menuitem"
-      aria-haspopup="menu"
-      aria-expanded={openMenu === 'file'}
-      onclick={(e) => {
-        e.stopPropagation();
-        toggleMenu('file');
-      }}
-      onmouseenter={() => hoverMenu('file')}
-    >
-      File
-    </button>
-    {#if openMenu === 'file'}
-      <div class="fc-menu-dropdown" role="menu" tabindex="-1" aria-label="File">
-        {#each workspace.fileMenuItems as item (item.id)}
-          <button
-            type="button"
-            class="fc-menu-item"
-            role="menuitem"
-            onclick={() => run(() => workspace.openFile(item.path, item.title))}
-          >
-            {item.label}
-          </button>
-        {/each}
-      </div>
-    {/if}
-  </div>
-
-  <div class="fc-menu-root">
-    <button
-      type="button"
-      class="fc-menu-top {openMenu === 'edit' ? 'active' : ''}"
-      role="menuitem"
-      aria-haspopup="menu"
-      aria-expanded={openMenu === 'edit'}
-      onclick={(e) => {
-        e.stopPropagation();
-        toggleMenu('edit');
-      }}
-      onmouseenter={() => hoverMenu('edit')}
-    >
-      Edit
-    </button>
-    {#if openMenu === 'edit'}
-      <div class="fc-menu-dropdown" role="menu" tabindex="-1" aria-label="Edit">
-        <button
-          type="button"
-          class="fc-menu-item"
-          role="menuitem"
-          disabled={!workspace.canCopySource}
-          aria-disabled={!workspace.canCopySource}
-          onclick={() => run(workspace.copyActiveSource)}
-        >
-          Copy Source
-        </button>
-        <button
-          type="button"
-          class="fc-menu-item"
-          role="menuitem"
-          disabled={!workspace.canCopyPath}
-          aria-disabled={!workspace.canCopyPath}
-          onclick={() => run(workspace.copyActivePath)}
-        >
-          Copy Document Path
-        </button>
-      </div>
-    {/if}
-  </div>
-
-  <div class="fc-menu-root">
-    <button
-      type="button"
       class="fc-menu-top {openMenu === 'view' ? 'active' : ''}"
       role="menuitem"
       aria-haspopup="menu"
@@ -146,52 +66,22 @@
     </button>
     {#if openMenu === 'view'}
       <div class="fc-menu-dropdown" role="menu" tabindex="-1" aria-label="View">
-        <div
-          class="fc-submenu"
-          role="none"
-          onmouseenter={() => (panelsOpen = true)}
-          onmouseleave={() => (panelsOpen = false)}
-        >
+        {#each workspace.menuPanels as panel (panel.id)}
           <button
             type="button"
-            class="fc-menu-item fc-submenu-trigger"
-            role="menuitem"
-            aria-haspopup="menu"
-            aria-expanded={panelsOpen}
-            onclick={(e) => {
-              e.stopPropagation();
-              panelsOpen = true;
-            }}
+            class="fc-menu-item fc-check-item"
+            role="menuitemcheckbox"
+            aria-checked={panel.open}
+            onclick={() => run(() => workspace.togglePanel(panel.id))}
           >
-            <span>Panels</span>
-            <FcIcon name="chevron-right" size={12} />
+            <span class="fc-check-slot">
+              {#if panel.open}
+                <FcIcon name="check" size={12} />
+              {/if}
+            </span>
+            <span>{panel.title}</span>
           </button>
-          {#if panelsOpen}
-            <div
-              class="fc-submenu-dropdown"
-              role="menu"
-              tabindex="-1"
-              aria-label="Panels"
-            >
-              {#each workspace.menuPanels as panel (panel.id)}
-                <button
-                  type="button"
-                  class="fc-menu-item fc-check-item"
-                  role="menuitemcheckbox"
-                  aria-checked={panel.open}
-                  onclick={() => run(() => workspace.togglePanel(panel.id))}
-                >
-                  <span class="fc-check-slot">
-                    {#if panel.open}
-                      <FcIcon name="check" size={12} />
-                    {/if}
-                  </span>
-                  <span>{panel.title}</span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </div>
+        {/each}
         <div class="fc-menu-separator" role="separator"></div>
         <button
           type="button"
@@ -237,87 +127,10 @@
           type="button"
           class="fc-menu-item"
           role="menuitem"
-          disabled={!workspace.canOpenPlayground}
-          aria-disabled={!workspace.canOpenPlayground}
-          onclick={() => run(workspace.openActivePlayground)}
-        >
-          Open in Svelte Playground
-        </button>
-        <div class="fc-menu-separator" role="separator"></div>
-        <button
-          type="button"
-          class="fc-menu-item"
-          role="menuitem"
           onclick={() => run(workspace.resetLayout)}
         >
           Reset Layout
         </button>
-      </div>
-    {/if}
-  </div>
-
-  <div class="fc-menu-root">
-    <button
-      type="button"
-      class="fc-menu-top {openMenu === 'windows' ? 'active' : ''}"
-      role="menuitem"
-      aria-haspopup="menu"
-      aria-expanded={openMenu === 'windows'}
-      onclick={(e) => {
-        e.stopPropagation();
-        toggleMenu('windows');
-      }}
-      onmouseenter={() => hoverMenu('windows')}
-    >
-      Windows
-    </button>
-    {#if openMenu === 'windows'}
-      <div
-        class="fc-menu-dropdown"
-        role="menu"
-        tabindex="-1"
-        aria-label="Windows"
-      >
-        {#if workspace.floatingMenuItems.length === 0}
-          <div
-            class="fc-menu-item disabled"
-            role="menuitem"
-            aria-disabled="true"
-          >
-            No floating panels
-          </div>
-        {:else}
-          {#each workspace.floatingMenuItems as win (win.id)}
-            <button
-              type="button"
-              class="fc-menu-item"
-              role="menuitem"
-              onclick={() => run(() => workspace.focusWindow(win.id))}
-            >
-              <span class="fc-check-slot">
-                <FcIcon name="float" size={12} />
-              </span>
-              <span>{win.title}</span>
-            </button>
-          {/each}
-          <div class="fc-menu-separator" role="separator"></div>
-          <button
-            type="button"
-            class="fc-menu-item"
-            role="menuitem"
-            onclick={() => run(workspace.dockAllFloating)}
-          >
-            Dock All Floating Panels
-          </button>
-          <button
-            type="button"
-            class="fc-menu-item"
-            role="menuitem"
-            onclick={() => run(workspace.closeAllFloating)}
-          >
-            Close All Floating Windows
-          </button>
-        {/if}
       </div>
     {/if}
   </div>

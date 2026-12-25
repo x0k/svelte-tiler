@@ -105,13 +105,6 @@ export function createFloatingController({
     return layer.children.slice(1).filter(isWindow);
   });
 
-  const floatingMenuItems = $derived(
-    floatWindows.map((win) => ({
-      id: win.id,
-      title: getFloatingTitle(win.children[0]),
-    }))
-  );
-
   const floatingCount = $derived(floatWindows.length);
 
   function floatTab(
@@ -179,24 +172,12 @@ export function createFloatingController({
     log(`Docked "${title}" back to the main window`);
   }
 
-  function dockAllFloating() {
-    for (const win of [...floatWindows]) {
-      dockWindow(win.id);
-    }
-  }
-
   function closeWindow(id: string) {
     const win = findWindowTile(id);
     if (!win) return;
     const title = getFloatingTitle(win.children[0]);
     removeWindowTile(id);
     log(`Closed floating window "${title}"`);
-  }
-
-  function closeAllFloating() {
-    for (const win of [...floatWindows]) {
-      closeWindow(win.id);
-    }
   }
 
   function resetFloating() {
@@ -215,18 +196,13 @@ export function createFloatingController({
 
   return {
     floatingLayout,
-    get floatingMenuItems() {
-      return floatingMenuItems;
-    },
     get floatingCount() {
       return floatingCount;
     },
     findFloatingWindowForTile,
     focusWindow,
     dockWindow,
-    dockAllFloating,
     closeWindow,
-    closeAllFloating,
     floatTab,
     resetFloating,
   };

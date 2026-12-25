@@ -331,18 +331,16 @@ test('keeps a floating panel floating when its title bar is dropped on a tile ce
   await expect(page.locator('.content h1')).toHaveText('svelte-tiler');
 });
 
-test('toggles dock panels from View → Panels', async ({ page }) => {
+test('toggles dock panels from View', async ({ page }) => {
   await page.goto('/freecad');
 
   await page.getByRole('menuitem', { name: 'View' }).click();
-  await page.getByRole('menuitem', { name: 'Panels' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Model' }).click();
 
   await expect(page.locator('.fc-model-tree')).toHaveCount(0);
   await expect(page.locator('.fc-property-view')).toBeVisible();
 
   await page.getByRole('menuitem', { name: 'View' }).click();
-  await page.getByRole('menuitem', { name: 'Panels' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Model' }).click();
 
   await expect(page.locator('.fc-model-tree')).toBeVisible();
@@ -500,7 +498,6 @@ test('rejects splitting a floating window by dropping onto its edge', async ({
 
   for (const name of ['Model', 'Property view']) {
     await page.getByRole('menuitem', { name: 'View' }).click();
-    await page.getByRole('menuitem', { name: 'Panels' }).click();
     await page.getByRole('menuitemcheckbox', { name }).click();
   }
   await page.getByRole('button', { name: 'Close README.md' }).click();
@@ -567,7 +564,7 @@ test('shows the About dialog with the package version', async ({ page }) => {
 test('keeps menu item highlights inside the dropdown', async ({ page }) => {
   await page.goto('/freecad');
 
-  await page.getByRole('menuitem', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'View', exact: true }).click();
   const dropdown = page.locator('.fc-menu-dropdown');
   await expect(dropdown).toBeVisible();
 

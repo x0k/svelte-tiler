@@ -17,12 +17,7 @@ import * as Split from '#lib/tiles/split.svelte';
 import type * as STabs from '#lib/tiles/stabs.svelte';
 
 import { copyTextToClipboard } from '../clipboard.ts';
-import {
-  exampleContents,
-  freecadFiles,
-  isExamplePath,
-  isTilePath,
-} from '../docs-data.ts';
+import { exampleContents, freecadFiles } from '../docs-data.ts';
 import {
   buildTree,
   getFileExtension,
@@ -87,20 +82,6 @@ const exampleFiles =
   examplesFolder && examplesFolder.type === 'folder'
     ? collectFiles(examplesFolder.children)
     : [];
-const fileMenuItems = [
-  ...documentFiles.map((node) => ({
-    id: node.id,
-    path: node.path,
-    title: node.name,
-    label: `Open ${node.name}`,
-  })),
-  ...exampleFiles.map((node) => ({
-    id: node.id,
-    path: node.path,
-    title: node.name,
-    label: `Open ${node.name} example`,
-  })),
-];
 
 type DockPlacement = {
   direction: 'row' | 'column';
@@ -387,12 +368,6 @@ export function createFreecadWorkspace({
     selectedPath.startsWith('./') ? selectedPath.slice(2) : selectedPath
   );
 
-  const canCopySource = $derived(
-    isExamplePath(activeDocId) || isTilePath(activeDocId)
-  );
-  const canOpenPlayground = $derived(isExamplePath(activeDocId));
-  const canCopyPath = $derived(activeDocTile !== undefined);
-
   function subscribeDragCancel() {
     return subscribe(dnd, 'cancel', ({ op, reason }) => {
       if (reason !== 'no-target') return;
@@ -461,27 +436,6 @@ export function createFreecadWorkspace({
     );
     window.open(link, '_blank');
     log(`Opened ${path} in the Svelte playground`);
-  }
-
-  async function copyActiveSource() {
-    if (!activeDocId || !canCopySource) return;
-    await copySource(activeDocId);
-  }
-
-  async function copyActivePath() {
-    if (!activeDocId || !canCopyPath) return;
-    try {
-      await copyTextToClipboard(activeDocId);
-      log(`Copied ${activeDocId} to the clipboard`);
-    } catch (err) {
-      console.error(err);
-      log('Unable to copy document path');
-    }
-  }
-
-  async function openActivePlayground() {
-    if (!activeDocId || !canOpenPlayground) return;
-    await openRepl(activeDocId);
   }
 
   function openFile(path: string, title: string) {
@@ -664,12 +618,8 @@ export function createFreecadWorkspace({
     get fullscreen() {
       return fullscreen;
     },
-    fileMenuItems,
     get menuPanels() {
       return menuPanels;
-    },
-    get floatingMenuItems() {
-      return floating.floatingMenuItems;
     },
     get floatingCount() {
       return floating.floatingCount;
@@ -679,15 +629,6 @@ export function createFreecadWorkspace({
     },
     get openDocTabsCount() {
       return openDocTabsCount;
-    },
-    get canCopySource() {
-      return canCopySource;
-    },
-    get canCopyPath() {
-      return canCopyPath;
-    },
-    get canOpenPlayground() {
-      return canOpenPlayground;
     },
     get tasksSections() {
       return tasksSections;
@@ -713,12 +654,6 @@ export function createFreecadWorkspace({
     togglePanel: panels.togglePanel,
     resetLayout,
     toggleFullscreen,
-    copyActiveSource,
-    copyActivePath,
-    openActivePlayground,
-    focusWindow: floating.focusWindow,
-    dockAllFloating: floating.dockAllFloating,
-    closeAllFloating: floating.closeAllFloating,
     openAbout,
     closeAbout,
     disposeDnd() {
