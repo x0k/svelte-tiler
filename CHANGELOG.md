@@ -1,5 +1,31 @@
 # svelte-tiler
 
+## 0.8.0
+
+### Minor Changes
+
+- Add the headless `SortableList` component (`svelte-tiler/components/sortable-list.svelte`) for building sortable tile lists from the tiler context. ([#26](https://github.com/x0k/svelte-tiler/pull/26))
+
+- Allow creating layouts outside Svelte components. Each standard tile now provides an independent `create` function and `setup` for installing runtime tile data into context; `setContext` is exported for installing context manually when layouts are created separately. ([#25](https://github.com/x0k/svelte-tiler/pull/25))
+
+- Migrate drag-and-drop to [`@x0k/svelte-dnd`](https://github.com/x0k/svelte-dnd) (now a peer dependency — install it alongside `svelte-tiler`). ([#23](https://github.com/x0k/svelte-tiler/pull/23))
+
+  **Breaking changes:**
+
+  - The internal drag-and-drop engine (`svelte-tiler/shared/dnd.svelte` — `DndContext`, `DragSource`, `DropTarget`, `ClonedGhost`, `SimpleAutoScroller`) is removed. Use `@x0k/svelte-dnd` directly: create contexts with `createDnd({ platform, resolveTarget, itemType, plugins })` (`@x0k/svelte-dnd/platforms/dom/core`, `@x0k/svelte-dnd/plugins/*`), entities with `createDraggable`/`createDroppable`, and bind them with the `drag`/`drop`/`dragHandle` attachments. See the [migration guide](docs/migration-svelte-dnd.md).
+  - `TileDragSource` / `TileDropTarget` classes are replaced by `createTileDraggable` / `createTileDroppable` helpers exported from `svelte-tiler`.
+  - `TilerContextOptions.dnd` is now **required** and expects a `Dnd` from `@x0k/svelte-dnd` — create one with `createDnd({ platform, resolveTarget, itemType: itemType<Tile>(), plugins: [pointerSensor(), ...] })` and pass it to `Tiler`/`TilerContext`. Pass `resolveTarget` as a `createDnd` option; when using `ghost()`, add `prepareGhostClone` to the platform; and opt into click suppression, selection locking and touch dragging when calling `pointerSensor()`. Entity descriptors have no disposal — `drag`/`drop` attachments own registration.
+  - Snippets that received a `DragSource` (tab headers in the `tabs` tile, the split `resizer`) now receive a `Draggable` entity from `@x0k/svelte-dnd` — use `drag`/`dragHandle` attachments and `isDragged` instead of `.register` / `.registerHandle` / `.isDragged`.
+
+- Implement the `stabs` tile and add `dragAndDrop`, `createTileSortable`, and `createTileTypeGuard` helpers for building sortable tile bars with `@x0k/svelte-dnd`. `stabs` uses a `content` wrapper snippet `(renderContent, tile, parent)` for content layout and empty states; its `bar` snippet receives `(tile, parent)`. ([#22](https://github.com/x0k/svelte-tiler/pull/22))
+
+- - [BREAKING] Tile components are now keyed by tile object identity. `TileProps` no longer includes `index` or a bindable `tile`, and the `child` snippet receives the child `Tile` instead of an index. `TilerContext.registerTile` now takes the tile depth and returns a dispose callback; each `Tile` object must be mounted at most once per `TilerContext`. ([#28](https://github.com/x0k/svelte-tiler/pull/28))
+  - [BREAKING] The `leaf` snippet no longer receives an index; it receives `(tile, parent)`.
+  - [BREAKING] Removing a dragged tile now detaches the source immediately while structural normalization (`ctx.remove`/`ctx.replace` from `onRemoveChild`) is deferred until the DnD operation finishes. Custom logic can run on operation completion via `subscribeTileDropFinish`.
+- Add depth-aware tile target resolution via `createTileTargetResolver(ctx)` and a headless `DropOverlay` component for building tile drop behavior in userland, including configurable grid/custom resolvers. `DropOverlay`/`createDropOverlay` `accepts` receives only the dragged tile payload, `onDrop` receives `source` and `sourceIndex` instead of the raw draggable, and `createTileDroppable` uses `getOwnerTileId`. `TilerContext` now reads its options lazily, so it can be created before its DnD context. ([#27](https://github.com/x0k/svelte-tiler/pull/27))
+
+  Updates the `@x0k/svelte-dnd` peer dependency to `^0.10.0` for the single-options-object detector API.
+
 ## 0.7.0
 
 ### Minor Changes
