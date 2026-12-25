@@ -2,6 +2,8 @@
 
 To create a custom tile, a single `.svelte` file is sufficient. Tiles are isolated modules: define and export a concrete tile interface alongside the tile's component and lifecycle hooks, and import that type wherever you need it in userland.
 
+Upgrading from `TileRegistry` or `Tiles`? See the [tile type migration guide](./migration-types.md).
+
 ## Tile type
 
 Define and export an interface extending `TileBase`. Both generics are required: the first is the tile's `type` discriminator, and the second lists properties (besides `children`) that are required when inserting into this tile. Pass `never` when there are no extra required properties. `InsertKeys` is a type-level marker used to derive `TileInsertData<MyTile>` and does not add runtime fields.
