@@ -65,7 +65,7 @@
     };
   }
 
-  type Context<R extends string> = {
+  export type Context<R extends string> = {
     resizer?: Registry<
       R,
       | Snippet<[Draggable<unknown, unknown, TilePlatform>, Tile, number]>

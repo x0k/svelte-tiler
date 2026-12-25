@@ -60,7 +60,7 @@ export function create(titles: string[], children: Tile[]): MyTile {
 
 `TILE_TYPE`, the component `default` export, and the lifecycle hooks satisfy `TileDefinition<MyTile>`. `TILE_TYPE` is required because the context uses it to find each definition at runtime.
 
-Built-in tile modules expose namespace-local names: `Leaf.Tile`, `Split.Tile`, and `STabs.Tile` (prefer `STabs` over the legacy `Tabs` tile for new layouts), along with `InsertData`, `Context`, and `Options` (for example `Split.Options`, `Split.TileOptions`, `STabs.Options`, `Tabs.Options`).
+Built-in tile modules expose namespace-local names: `Leaf.Tile`, `Split.Tile`, and `STabs.Tile` (prefer `STabs` over the legacy `Tabs` tile for new layouts), together with `InsertData` and module-specific types where applicable (for example `Leaf.Context`, `Split.Context`, `Split.Options`, `Split.TileOptions`, `STabs.Options`, and `Tabs.Options`).
 
 ## Generics require explicit arguments
 

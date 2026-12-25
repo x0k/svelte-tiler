@@ -83,7 +83,11 @@
     adjacent: Tile;
   }
 
-  interface Context<H extends string, E extends string, A extends string> {
+  export interface Context<
+    H extends string,
+    E extends string,
+    A extends string,
+  > {
     applySplit?: (options: ApplySplitOptions) => void;
     actions?: Registry<A, Snippet<[Tile]> | undefined>;
     headers?: Registry<

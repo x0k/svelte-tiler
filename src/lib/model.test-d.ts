@@ -28,6 +28,15 @@ test('TileInsertData requires children and declared insert keys', () => {
   expectTypeOf<TileInsertData<Tabs.Tile>['titles']>().toEqualTypeOf<string[]>();
 });
 
+test('TileInsertData distributes over tile unions', () => {
+  type Data = TileInsertData<Leaf.Tile | STabs.Tile>;
+  expectTypeOf<Data>().toEqualTypeOf<
+    TileInsertData<Leaf.Tile> | TileInsertData<STabs.Tile>
+  >();
+  expectTypeOf<{ children: Tile[]; titles: string[] }>().toExtend<Data>();
+  expectTypeOf<{ children: Tile[] }>().toExtend<Data>();
+});
+
 test('tile modules expose namespace-local type names', () => {
   expectTypeOf<Leaf.InsertData>().toEqualTypeOf<TileInsertData<Leaf.Tile>>();
   expectTypeOf<Split.InsertData>().toEqualTypeOf<TileInsertData<Split.Tile>>();

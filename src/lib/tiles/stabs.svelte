@@ -53,7 +53,7 @@
 
   type ContentSnippet = Snippet<[Snippet<[]>, Tile, BaseTile | undefined]>;
 
-  interface Context<B extends string, C extends string> {
+  export interface Context<B extends string, C extends string> {
     bars: Registry<B, Snippet<[Tile, BaseTile | undefined]> | undefined>;
     content?: Registry<C, ContentSnippet | undefined>;
   }

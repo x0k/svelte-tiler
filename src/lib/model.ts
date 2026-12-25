@@ -49,13 +49,13 @@ type WithOnlyRequired<T, K extends PropertyKey> = Required<
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
+type TileInsertDataOf<T extends Tile> = WithOnlyRequired<
+  TileDataProps<T>,
+  'children' | (TileInsertKeysOf<T> & keyof T)
+>;
+
 export type TileInsertData<T extends Tile> =
-  IsAny<T> extends true
-    ? any
-    : WithOnlyRequired<
-        TileDataProps<T>,
-        'children' | (TileInsertKeysOf<T> & keyof T)
-      >;
+  IsAny<T> extends true ? any : T extends Tile ? TileInsertDataOf<T> : never;
 
 export type TileProps<T extends Tile> = {
   tile: T;
