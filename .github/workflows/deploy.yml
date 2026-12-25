@@ -1,7 +1,6 @@
 name: Deploy to GitHub Pages
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches:
       - main
   workflow_dispatch:
@@ -15,8 +14,8 @@ jobs:
     if: |
       github.event_name == 'workflow_dispatch' ||
       (
-        github.event.pull_request.merged == true &&
-        github.event.pull_request.head.ref == 'changeset-release/main'
+        github.event_name == 'push' &&
+        github.event.head_commit.author.name == 'github-actions[bot]'
       )
     timeout-minutes: 15
     runs-on: ubuntu-latest
