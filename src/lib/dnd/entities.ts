@@ -81,9 +81,7 @@ export function createTileDraggable(
     id: options.id,
     data: options.data,
     onBeforeDrop: ({ op }) => {
-      ctx.withDropOperation(op, () => {
-        ctx.removeTileDragSource(op, options);
-      });
+      ctx.removeTileDragSource(op, options);
     },
   });
   ctx.registerTileDragSource(entity, options);
@@ -93,8 +91,6 @@ export function createTileDraggable(
 export interface TileDropTargetInfo {
   /** The tile that owns this drop target's DOM region. */
   getOwnerTileId(): string;
-  /** The tile that logically owns this target for the operation being dropped. */
-  getTargetTileId(op: TileOperation): string | undefined;
 }
 
 export interface CreateTileDroppableOptions<
@@ -102,12 +98,6 @@ export interface CreateTileDroppableOptions<
 > extends DroppableOptions<Tile, Accepted, Tile, TilePlatform> {
   /** The tile that owns this drop target's DOM region. */
   getOwnerTileId: () => string;
-  /**
-   * The tile this target logically belongs to (defaults to `undefined`).
-   * Tile definitions such as `split` consult it when a dragged child is
-   * removed to decide whether they may collapse.
-   */
-  getTargetTileId?: (op: TileOperation) => string | undefined;
 }
 
 /** Creates a droppable and records it as a tile drop target. */
@@ -119,9 +109,6 @@ export function createTileDroppable<Accepted extends Tile = Tile>(
   ctx.registerTileDropTarget(entity, {
     getOwnerTileId() {
       return options.getOwnerTileId();
-    },
-    getTargetTileId(op) {
-      return options.getTargetTileId?.(op);
     },
   });
   return entity;

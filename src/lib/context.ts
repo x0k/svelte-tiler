@@ -1,6 +1,8 @@
+import { DEV } from 'esm-env';
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
+import { subscribeTileDropFinish } from './dnd/index.js';
 import type {
   TileDnd,
   TileDraggable,
@@ -44,10 +46,7 @@ export interface TilerContextOptions<DndType extends TileDnd = TileDnd> {
 }
 
 export class TilerContext<DndType extends TileDnd = TileDnd> {
-  protected registry = new FinalizationRegistry<string>((id) => {
-    this.tiles.delete(id);
-  });
-  protected tiles = new SvelteMap<string, WeakRef<Tile>>();
+  protected tiles = new SvelteMap<string, Tile>();
   protected parents = new WeakMap<Tile, Tile>();
   protected depths = new WeakMap<Tile, number>();
   protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
@@ -55,7 +54,14 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
   protected removedDragSources = new WeakSet<TileOperation>();
   protected dragSourceIndices = new WeakMap<TileOperation, number>();
-  protected dropOperation: TileOperation | undefined;
+  protected registrationTokens = new WeakMap<Tile, object>();
+  protected pendingNormalizations = new WeakMap<
+    TileOperation,
+    Array<() => void>
+  >();
+  protected activeSourceRemovalOp: TileOperation | undefined;
+  protected sourceRemovalDepth = 0;
+  protected finishSubscribed = false;
 
   constructor(protected readonly options: TilerContextOptions<DndType>) {}
 
@@ -65,25 +71,6 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
 
   get dnd(): DndType {
     return this.options.dnd;
-  }
-
-  /**
-   * The operation currently having its source removed by `onBeforeDrop`, if
-   * any. Use this instead of `operation(dnd)` when reacting to source removal
-   * so concurrent pointer drags don't resolve to another operation.
-   */
-  getDropOperation(): TileOperation | undefined {
-    return this.dropOperation;
-  }
-
-  withDropOperation(op: TileOperation, fn: () => void) {
-    const previous = this.dropOperation;
-    this.dropOperation = op;
-    try {
-      fn();
-    } finally {
-      this.dropOperation = previous;
-    }
   }
 
   registerTileDragSource(draggable: TileDraggable, info: TileDragSourceInfo) {
@@ -108,17 +95,103 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     const index = parent.children.findIndex((c) => c.id === info.childId);
     if (index >= 0) {
       this.dragSourceIndices.set(op, index);
-      this.removeChildFrom(parent, index);
+      this.runSourceRemoval(op, () => {
+        this.removeChildFrom(parent, index);
+      });
+    }
+  }
+
+  /**
+   * Structural normalization caused by removing a drag source (clearing an
+   * emptied container, collapsing a split) is deferred until the DnD
+   * operation finishes. The target may be the source container itself, or may
+   * reuse it as a split pivot, so normalization must run after `onDrop` has
+   * applied the destination changes.
+   */
+  protected runSourceRemoval(op: TileOperation, mutate: () => void) {
+    const previous = this.activeSourceRemovalOp;
+    this.activeSourceRemovalOp = op;
+    this.sourceRemovalDepth++;
+    try {
+      mutate();
+    } finally {
+      this.sourceRemovalDepth--;
+      this.activeSourceRemovalOp = previous;
+    }
+  }
+
+  protected deferNormalization(op: TileOperation, normalize: () => void) {
+    let pending = this.pendingNormalizations.get(op);
+    if (!pending) {
+      pending = [];
+      this.pendingNormalizations.set(op, pending);
+      if (!this.finishSubscribed) {
+        this.finishSubscribed = true;
+        subscribeTileDropFinish(this.options.dnd, (finishedOp) => {
+          this.flushNormalizations(finishedOp);
+        });
+      }
+    }
+    pending.push(normalize);
+  }
+
+  protected flushNormalizations(op: TileOperation) {
+    const pending = this.pendingNormalizations.get(op);
+    if (!pending) {
+      return;
+    }
+    this.pendingNormalizations.delete(op);
+    for (const normalize of pending) {
+      normalize();
+    }
+  }
+
+  protected hasSameChildren(tile: Tile, children: readonly Tile[]) {
+    if (tile.children.length !== children.length) {
+      return false;
+    }
+    for (let i = 0; i < children.length; i++) {
+      if (tile.children[i] !== children[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  protected isTileAttached(tile: Tile) {
+    let current = tile;
+    while (true) {
+      const parent = this.parents.get(current);
+      if (!parent) {
+        return this.replacers.has(current);
+      }
+      if (!parent.children.includes(current)) {
+        return false;
+      }
+      current = parent;
+    }
+  }
+
+  protected setChild(tile: Tile, parent: Tile) {
+    this.replacers.delete(tile);
+    this.parents.set(tile, parent);
+  }
+
+  protected setRoot(tile: Tile, replacer: (tile: Tile) => void) {
+    this.parents.delete(tile);
+    this.replacers.set(tile, replacer);
+  }
+
+  protected adoptChildren(tile: Tile) {
+    for (const child of tile.children) {
+      this.setChild(child, tile);
+      this.adoptChildren(child);
     }
   }
 
   /** Original child index removed from its parent for this operation. */
   getTileDragSourceIndex(op: TileOperation): number | undefined {
     return this.dragSourceIndices.get(op);
-  }
-
-  isOwnChild(draggable: TileDraggable, tileId: string): boolean {
-    return this.getTileDragSourceInfo(draggable)?.parentTileId === tileId;
   }
 
   registerTileDropTarget(droppable: TileDroppable, info: TileDropTargetInfo) {
@@ -135,9 +208,15 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     tile: Tile,
     parent: Tile | ((tile: Tile) => void),
     depth: number
-  ): (() => void) | void {
-    this.tiles.set(tile.id, new WeakRef(tile));
-    this.registry.register(tile, tile.id);
+  ): () => void {
+    if (DEV && this.registrationTokens.has(tile)) {
+      throw new Error(
+        `Tile "${tile.id}" is mounted more than once in this TilerContext`
+      );
+    }
+    const token = {};
+    this.registrationTokens.set(tile, token);
+    this.tiles.set(tile.id, tile);
     this.depths.set(tile, depth);
     if (typeof parent === 'function') {
       this.parents.delete(tile);
@@ -146,15 +225,31 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
       this.replacers.delete(tile);
       this.parents.set(tile, parent);
     }
+    return () => {
+      if (this.registrationTokens.get(tile) !== token) {
+        return;
+      }
+      this.registrationTokens.delete(tile);
+      if (this.tiles.get(tile.id) === tile) {
+        this.tiles.delete(tile.id);
+      }
+      this.depths.delete(tile);
+      this.parents.delete(tile);
+      this.replacers.delete(tile);
+    };
   }
 
   getTileById(tileId: string) {
-    return this.tiles.get(tileId)?.deref();
+    return this.tiles.get(tileId);
+  }
+
+  getTileParent(tile: Tile): Tile | undefined {
+    return this.parents.get(tile);
   }
 
   /**
    * Depth of a tile in the layout tree (root tiles are depth `0`).
-   * Populated by `Render`, which passes `depth` down the tree.
+   * Populated by `TileInstance`, which passes `depth` down the tree.
    */
   getTileDepth(tileId: string): number {
     const tile = this.getTileByIdOrThrow(tileId);
@@ -170,13 +265,26 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   }
 
   replace(tile: Tile, replace: Tile) {
+    if (this.sourceRemovalDepth > 0 && this.activeSourceRemovalOp) {
+      const children = tile.children.slice();
+      this.deferNormalization(this.activeSourceRemovalOp, () => {
+        if (this.isTileAttached(tile) && this.hasSameChildren(tile, children)) {
+          this.replace(tile, replace);
+        }
+      });
+      return;
+    }
     const parent = this.parents.get(tile);
     if (parent) {
-      const index = parent.children.findIndex((c) => c.id === tile.id);
+      const index = parent.children.indexOf(tile);
       if (index < 0) {
         throw new Error(`Invalid parent for "${tile.id}" tile`);
       }
       parent.children[index] = replace;
+      this.parents.delete(tile);
+      this.replacers.delete(tile);
+      this.setChild(replace, parent);
+      this.adoptChildren(replace);
       return;
     }
     const replacer = this.replacers.get(tile);
@@ -184,6 +292,10 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
       throw new Error(`Unregistered tile: "${tile.id}"`);
     }
     replacer(replace);
+    this.parents.delete(tile);
+    this.replacers.delete(tile);
+    this.setRoot(replace, replacer);
+    this.adoptChildren(replace);
   }
 
   replaceTile(tileId: string, replace: Tile) {
@@ -195,7 +307,19 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     index: number,
     data: TileInsertData<T>
   ) {
-    this.definitions[tile.type].onInsert(this, tile, index, data);
+    const previous = tile.children.slice();
+    this.definitions[tile.type].onInsert(
+      this,
+      tile as never,
+      index,
+      data as never
+    );
+    for (const old of previous) {
+      if (!tile.children.includes(old) && this.parents.get(old) === tile) {
+        this.parents.delete(old);
+      }
+    }
+    this.adoptChildren(tile as never);
   }
 
   insertIntoTile<T extends TileType>(
@@ -214,7 +338,11 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   }
 
   removeChildFrom(tile: Tile, index: number) {
+    const child = tile.children[index];
     this.definitions[tile.type].onRemoveChild(this, tile as never, index);
+    if (child !== undefined && this.parents.get(child) === tile) {
+      this.parents.delete(child);
+    }
   }
 
   removeChildFromTile(tileId: string, index: number) {
@@ -222,16 +350,27 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   }
 
   remove(tile: Tile) {
+    if (this.sourceRemovalDepth > 0 && this.activeSourceRemovalOp) {
+      const children = tile.children.slice();
+      this.deferNormalization(this.activeSourceRemovalOp, () => {
+        if (this.isTileAttached(tile) && this.hasSameChildren(tile, children)) {
+          this.remove(tile);
+        }
+      });
+      return;
+    }
     const parent = this.parents.get(tile);
     if (parent === undefined) {
       this.definitions[tile.type].onClear(this, tile as never);
       return;
     }
-    const index = parent.children.findIndex((c) => c.id === tile.id);
+    const index = parent.children.indexOf(tile);
     if (index < 0) {
       throw new Error(`Invalid parent for "${tile.id}" tile`);
     }
     this.removeChildFrom(parent, index);
+    this.parents.delete(tile);
+    this.replacers.delete(tile);
   }
 
   removeTile(tileId: string) {
@@ -239,7 +378,7 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
   }
 
   protected getTileByIdOrThrow(tileId: string) {
-    const tile = this.tiles.get(tileId)?.deref();
+    const tile = this.getTileById(tileId);
     if (tile === undefined) {
       throw new Error(`Unable to find tile with "${tileId}" id`);
     }

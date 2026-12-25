@@ -127,15 +127,10 @@ Together with the Svelte component (`export default`), these hooks form a `TileD
 export type TileProps<T extends TileType> = {
   tile: Tiles[T];
   parent: Tile | undefined;
-  index: number;
-  child: Snippet<[number]>;
+  child: Snippet<[Tile]>;
 };
 
-export type TileComponent<T extends TileType> = Component<
-  TileProps<T>,
-  {},
-  'tile'
->;
+export type TileComponent<T extends TileType> = Component<TileProps<T>>;
 
 export interface TileDefinition<T extends TileType> {
   default: TileComponent<T>;
@@ -151,6 +146,8 @@ export interface TileDefinition<T extends TileType> {
 ```
 
 The tiler requests a structural change, but the tile fully controls how the mutation is performed.
+
+Tile components are keyed by tile object identity: replacing a tile with another object unmounts the old component instance and mounts a new one. `tile` is not bindable, and the `child` snippet receives the child `Tile`, not an index (`{@render child(tile.children[i])}`).
 
 For example, a Tabs tile may decide that when its last child is removed, it should remove itself instead by calling `ctx.remove(tile)`. This mirrors the behavior of tab panels in editors such as VS Code.
 

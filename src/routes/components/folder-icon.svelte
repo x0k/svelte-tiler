@@ -12,6 +12,8 @@
   import MaterialIconThemeFolderLibOpen from '~icons/material-icon-theme/folder-lib-open';
   import MaterialIconThemeFolderShared from '~icons/material-icon-theme/folder-shared';
   import MaterialIconThemeFolderSharedOpen from '~icons/material-icon-theme/folder-shared-open';
+  import MaterialIconThemeFolderTarget from '~icons/material-icon-theme/folder-target';
+  import MaterialIconThemeFolderTargetOpen from '~icons/material-icon-theme/folder-target-open';
   import MaterialIconThemeFolderUi from '~icons/material-icon-theme/folder-ui';
   import MaterialIconThemeFolderUiOpen from '~icons/material-icon-theme/folder-ui-open';
 
@@ -21,6 +23,7 @@
       MaterialIconThemeFolderComponentsOpen,
     ],
     lib: [MaterialIconThemeFolderLib, MaterialIconThemeFolderLibOpen],
+    dnd: [MaterialIconThemeFolderTarget, MaterialIconThemeFolderTargetOpen],
     docs: [MaterialIconThemeFolderDocs, MaterialIconThemeFolderDocsOpen],
     shared: [MaterialIconThemeFolderShared, MaterialIconThemeFolderSharedOpen],
     tiles: [MaterialIconThemeFolderUi, MaterialIconThemeFolderUiOpen],

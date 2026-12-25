@@ -1,7 +1,6 @@
 <script lang="ts" module>
   import type { Draggable } from '@x0k/svelte-dnd';
-  import { targetOf } from '@x0k/svelte-dnd';
-  import { createContext, tick, type Snippet } from 'svelte';
+  import { createContext, type Snippet } from 'svelte';
 
   import type { TilerContext } from '#lib/context.js';
   import type { TilePlatform } from '#lib/dnd/index.js';
@@ -100,35 +99,23 @@
     tile: Tiles['split'],
     i: number
   ) {
-    if (tile.children.length === 2) {
-      const op = ctx.getDropOperation();
-      const droppable = op ? targetOf(op) : undefined;
-      const targetInfo = droppable
-        ? ctx.getTileDropTargetInfo(droppable)
-        : undefined;
-      if (
-        !op ||
-        !droppable ||
-        (targetInfo && tile.id !== targetInfo.getTargetTileId(op))
-      ) {
-        tick().then(() => {
-          ctx.replace(tile, tile.children[1 - i]);
-        });
-        return;
-      }
-    }
-    if (tile.children.length > 1) {
-      tile.children.splice(i, 1);
-      tile.weights.splice(i, 1);
-      tile.constraints.splice(i, 1);
-      while (sumOf(tile.weights) < 1) {
-        for (let i = 0; i < tile.weights.length; i++) {
-          tile.weights[i] *= 2;
-        }
-      }
+    const previousLength = tile.children.length;
+    tile.children.splice(i, 1);
+    tile.weights.splice(i, 1);
+    tile.constraints.splice(i, 1);
+    if (previousLength === 1) {
+      ctx.remove(tile);
       return;
     }
-    ctx.remove(tile);
+    if (previousLength === 2) {
+      ctx.replace(tile, tile.children[0]);
+      return;
+    }
+    while (sumOf(tile.weights) < 1) {
+      for (let j = 0; j < tile.weights.length; j++) {
+        tile.weights[j] *= 2;
+      }
+    }
   }
 
   export function onClear(_ctx: TilerContext, _tile: Tiles['split']) {}
@@ -246,7 +233,7 @@
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
 
-  let { tile = $bindable(), child }: TileProps<'split'> = $props();
+  let { tile, child }: TileProps<'split'> = $props();
 
   const splitCtx = hasContext() ? getContext() : undefined;
   const dndCtx = createDnd({
@@ -597,7 +584,7 @@
             {@render resizerSnippet?.(draggable, tile, i)}
           </div>
         {/if}
-        {@render child(i)}
+        {@render child(t)}
       </div>
     </Provider>
   {/each}

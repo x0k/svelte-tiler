@@ -23,7 +23,7 @@
 
   type LeafContext<N extends string = string> = Registry<
     N,
-    Snippet<[Tiles['leaf'], number, Tile | undefined]> | undefined
+    Snippet<[Tiles['leaf'], Tile | undefined]> | undefined
   >;
 
   const [getContext, setContext] = createContext<LeafContext>();
@@ -45,7 +45,7 @@
 <script lang="ts">
   const leafCtx = getContext();
 
-  let { tile = $bindable(), index, parent }: TileProps<'leaf'> = $props();
+  let { tile, parent }: TileProps<'leaf'> = $props();
 </script>
 
-{@render leafCtx.get(tile.name)?.(tile, index, parent)}
+{@render leafCtx.get(tile.name)?.(tile, parent)}

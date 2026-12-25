@@ -52,9 +52,6 @@
     get priority() {
       return props.priority;
     },
-    get getTargetTileId() {
-      return props.getTargetTileId;
-    },
     get removeSource() {
       return props.removeSource;
     },

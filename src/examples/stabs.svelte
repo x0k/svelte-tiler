@@ -17,6 +17,7 @@
     touchPointer,
   } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { moveBehavior, swapBehavior } from '@x0k/svelte-dnd/sortable';
+  import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
   import DropOverlay, {
@@ -31,7 +32,6 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type TileDraggable,
     type TileDroppable,
     type Tiles,
   } from '#lib/index.js';
@@ -49,14 +49,14 @@
   };
   const createTabs = STabs.setup({
     bars: fromRecord(bars),
-    empty: fromRecord({
-      stabs: stabsEmpty,
+    content: fromRecord({
+      default: stabsContent,
     }),
   });
   let sortLayout = $state(
     createTabs({
       bar: 'sortable',
-      empty: 'stabs',
+      content: 'default',
       tabs: [
         ['Foo', createLeaf('Foo')],
         ['Bar', createLeaf('Bar')],
@@ -67,7 +67,7 @@
   let swapLayout = $state(
     createTabs({
       bar: 'swap',
-      empty: 'stabs',
+      content: 'default',
       tabs: [
         ['Toto', createLeaf('Toto')],
         ['Tata', createLeaf('Tata')],
@@ -117,6 +117,7 @@
     return tile.children.map((child, i) => ({
       ...createTabs({
         bar,
+        content: 'default',
         tabs: [[tile.titles[i], child]],
       }),
       id: `tab:${child.id}`,
@@ -237,26 +238,18 @@
   </div>
 {/snippet}
 
-{#snippet stabsContent(tile: Tiles['stabs'], content: string)}
+{#snippet stabsContent(renderContent: Snippet, tile: Tiles['stabs'])}
   <DropOverlay
     {tile}
-    accepts={(data: Tile, draggable: TileDraggable): data is Tiles['stabs'] =>
-      data.type === 'stabs' &&
-      !(
-        ctx.isOwnChild(draggable, tile.id) &&
-        data.children.length === 1 &&
-        tile.children.length === 1 &&
-        data.children[0].id === tile.children[0].id
-      )
-    }
+    accepts={isStabsTile}
     onDrop={({
       data,
-      draggable,
+      source,
       sourceIndex,
     }: DropOverlayDropContext<Tiles['stabs'], DropParts>) => {
       const tabs = $state.snapshot(data) as unknown as Tiles['stabs'];
       let i = tile.children.findIndex((t) => t.id === tabs.children[0]?.id);
-      if (i < 0 && ctx.isOwnChild(draggable, tile.id)) {
+      if (i < 0 && source?.parentTileId === tile.id) {
         i = sourceIndex ?? tile.children.length;
       }
       ctx.insertInto<'stabs'>(tile, i < 0 ? tile.children.length : i, tabs);
@@ -268,22 +261,18 @@
         data-over={isOver(overlay.droppable)}
         {@attach drop(overlay.droppable)}
       >
-        {content}
+        {#if tile.children[tile.selectedTab]}
+          {@render renderContent()}
+        {:else}
+          No tabs
+        {/if}
       </div>
     {/snippet}
   </DropOverlay>
 {/snippet}
 
-{#snippet stabsEmpty(tile: Tiles['stabs'])}
-  {@render stabsContent(tile, 'No tabs')}
-{/snippet}
-
-{#snippet leaf(tile: Tiles['leaf'], _index: number, parent: Tile | undefined)}
-  {#if parent?.type === 'stabs'}
-    {@render stabsContent(parent, tile.name)}
-  {:else}
-    <div data-tabs-content>{tile.name}</div>
-  {/if}
+{#snippet leaf(tile: Tiles['leaf'])}
+  {tile.name}
 {/snippet}
 
 <style>
@@ -326,10 +315,25 @@
       &[aria-selected='true'] {
         background-color: var(--color-selected);
       }
-      &[data-over='true'],
-      &[data-indicator] {
+      &[data-over='true'] {
         outline: 2px solid var(--color-success);
         outline-offset: -2px;
+      }
+      &[data-indicator]::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        border-radius: 1px;
+        background-color: var(--color-success);
+        pointer-events: none;
+      }
+      &[data-indicator='before']::after {
+        left: calc(var(--tabs-gap) / -2 - 1px);
+      }
+      &[data-indicator='after']::after {
+        right: calc(var(--tabs-gap) / -2 - 1px);
       }
       &[data-dragged='true'] {
         opacity: 0.4;

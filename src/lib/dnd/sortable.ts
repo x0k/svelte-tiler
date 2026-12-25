@@ -98,7 +98,6 @@ export function createTileSortable<
   function register<D extends TileDroppable>(droppable: D): D {
     ctx.registerTileDropTarget(droppable, {
       getOwnerTileId: () => options.tile.id,
-      getTargetTileId: () => options.tile.id,
     });
     return droppable;
   }
