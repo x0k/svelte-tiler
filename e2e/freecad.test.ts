@@ -18,6 +18,7 @@ test('renders the FreeCAD-style docs workspace', async ({ page }) => {
   await expect(page.locator('.content h1')).toHaveText('svelte-tiler');
   await expect(page.locator('.fc-report')).toContainText('svelte-tiler ready.');
   await expect(page.locator('.fc-statusbar')).toContainText('README.md');
+  await expect(page.locator('.fc-tasks')).toContainText('custom-tiles.md');
 });
 
 test('opens docs files and live examples from the Model panel', async ({

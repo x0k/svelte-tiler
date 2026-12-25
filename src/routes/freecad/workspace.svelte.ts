@@ -75,9 +75,11 @@ function collectFiles(nodes: TreeNode[]): FileNode[] {
   return files;
 }
 
-const topLevelFiles = tree.filter(
-  (node): node is FileNode => node.type === 'file'
-);
+const documentFiles = tree.flatMap((node) => {
+  if (node.type === 'file') return [node];
+  if (node.name === 'docs') return collectFiles(node.children);
+  return [];
+});
 const examplesFolder = tree.find(
   (node) => node.type === 'folder' && node.name === 'examples'
 );
@@ -86,7 +88,7 @@ const exampleFiles =
     ? collectFiles(examplesFolder.children)
     : [];
 const fileMenuItems = [
-  ...topLevelFiles.map((node) => ({
+  ...documentFiles.map((node) => ({
     id: node.id,
     path: node.path,
     title: node.name,
@@ -575,7 +577,7 @@ export function createFreecadWorkspace({
   }
 
   const tasksSections = $derived.by<TaskSection[]>(() => {
-    const documentItems: TaskItem[] = topLevelFiles.map((node) => ({
+    const documentItems: TaskItem[] = documentFiles.map((node) => ({
       id: `doc:${node.path}`,
       label: node.name,
       icon: getFileExtension(node.name) === 'json' ? 'file-json' : 'doc',
