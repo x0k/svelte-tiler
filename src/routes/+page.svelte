@@ -68,18 +68,18 @@
     })
   );
 
-  const examples = import.meta.glob('./examples/*', {
+  const examples = import.meta.glob<Component>('./examples/*', {
     base: '../',
     import: 'default',
-  }) as Record<string, () => Promise<Component>>;
-  const exampleContents = import.meta.glob(
+  });
+  const exampleContents = import.meta.glob<string>(
     ['./examples/*', './lib/tiles/*.svelte'],
     {
       base: '../',
       import: 'default',
       query: '?example',
     }
-  ) as Record<string, () => Promise<string>>;
+  );
 
   let portalEl: HTMLDivElement | undefined;
   const dndPlatform = {
@@ -112,9 +112,9 @@
   const isTabsTile = createTileTypeGuard(Tabs);
   const isSplitTile = createTileTypeGuard(Split);
 
-  const definitions = {
-    leaf: Leaf,
-    split: {
+  const definitions = [
+    Leaf,
+    {
       ...Split,
       onRemoveChild(ctx, tile, index) {
         const c = tile.children[index];
@@ -128,15 +128,15 @@
         Split.onRemoveChild(ctx, tile, index);
       },
     } satisfies TileDefinition<Split.Tile>,
-    tabs: {
+    {
       ...Tabs,
       onInsert(ctx, tile, index, data) {
         Tabs.onInsert(ctx, tile, index, data);
         activeTabsId = tile.id;
       },
     } satisfies TileDefinition<Tabs.Tile>,
-    stabs: STabs,
-  };
+    STabs,
+  ];
   const ctx = new TilerContext({
     dnd,
     definitions,
@@ -346,7 +346,9 @@
 {/snippet}
 
 {#snippet actions(tile: Tabs.Tile)}
-  {const selected = $derived(tile.children.at(tile.selectedTab))}
+  {const selected = $derived(
+    tile.selectedTab < 0 ? undefined : tile.children.at(tile.selectedTab)
+  )}
   {#if selected && isExamplePath(selected.id)}
     <button
       class="button"

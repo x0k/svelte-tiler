@@ -29,15 +29,13 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type TileDnd,
     type TileDroppable,
+    type TileSortableDnd,
   } from '#lib/index.js';
   import Panel from '#lib/panel.svelte';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as STabs from '#lib/tiles/stabs.svelte';
-
-  import * as tiles from './tiles.js';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
   const bars = {
@@ -84,9 +82,9 @@
       return portalEl;
     },
   };
-  const definitions = { ...tiles, leaf: Leaf, stabs: STabs };
-  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
-    get dnd() {
+  const definitions = [Leaf, STabs];
+  const ctx = new TilerContext({
+    get dnd(): TileSortableDnd {
       return dnd;
     },
     definitions,
@@ -150,6 +148,7 @@
 {#snippet sortableBar(tile: STabs.Tile)}
   {const items = $derived(tabItems(tile, 'sortable'))}
   <SortableList
+    {ctx}
     {tile}
     {items}
     accepts={isStabsTile}
@@ -188,6 +187,7 @@
 {#snippet swapBar(tile: STabs.Tile)}
   {const items = $derived(tabItems(tile, 'swap'))}
   <SortableList
+    {ctx}
     {tile}
     {items}
     accepts={isStabsTile}

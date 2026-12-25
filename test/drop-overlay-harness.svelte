@@ -44,9 +44,9 @@
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
 
-  const definitions = { leaf: Leaf, split: Split, tabs: Tabs, stabs: STabs };
-  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
-    get dnd() {
+  const definitions = [Leaf, Split, Tabs, STabs];
+  const ctx = new TilerContext({
+    get dnd(): TileDnd {
       return dnd;
     },
     definitions,

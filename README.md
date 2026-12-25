@@ -15,16 +15,19 @@ npm i svelte-tiler @x0k/svelte-dnd
 ## Usage
 
 ```svelte
-<script>
-  import { fromConstant } from 'svelte-tiler/shared/registry';
-  import { Tiler, type Tile } from 'svelte-tiler';
-  import * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
-  import * as Tabs from 'svelte-tiler/tiles/tabs.svelte';
+<script lang="ts">
   import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
-  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
+  import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
+  import { Tiler, type Tile } from 'svelte-tiler';
+  import { fromConstant, fromRecord } from 'svelte-tiler/shared/registry';
+  import * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
+  import * as STabs from 'svelte-tiler/tiles/stabs.svelte';
 
   const createLeaf = Leaf.setup(fromConstant(leaf));
+  const createTabs = STabs.setup({
+    bars: fromRecord({ default: tabsBar }),
+  });
 
   const dnd = createDnd({
     platform,
@@ -37,7 +40,8 @@ npm i svelte-tiler @x0k/svelte-dnd
   });
 
   let layout = $state(
-    Tabs.create({
+    createTabs({
+      bar: 'default',
       tabs: [
         ['Foo', createLeaf('foo')],
         ['Bar', createLeaf('bar')],
@@ -47,7 +51,22 @@ npm i svelte-tiler @x0k/svelte-dnd
   );
 </script>
 
-<Tiler bind:layout definitions={{ leaf: Leaf, tabs: Tabs }} {dnd} />
+<Tiler bind:layout definitions={[Leaf, STabs]} {dnd} />
+
+{#snippet tabsBar(tile: STabs.Tile)}
+  <div data-stabs-bar role="tablist">
+    {#each tile.titles as title, i (i)}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tile.selectedTab === i}
+        onclick={() => (tile.selectedTab = i)}
+      >
+        {title}
+      </button>
+    {/each}
+  </div>
+{/snippet}
 
 {#snippet leaf(tile: Leaf.Tile)}
   {tile.name}
@@ -55,21 +74,12 @@ npm i svelte-tiler @x0k/svelte-dnd
 
 <style>
   :global {
-    [data-tabs] {
+    [data-stabs] {
       display: flex;
       flex-direction: column;
     }
-    [data-tabs-bar] {
+    [data-stabs-bar] {
       display: flex;
-    }
-    [data-tabs-list] {}
-    [data-tabs-header] {
-      &[aria-selected='true'] {}
-      &[data-over='true'] {}
-    }
-    [data-tabs-content] {
-      flex-grow: 1;
-      &[data-over='true'] {}
     }
   }
 </style>
@@ -77,13 +87,11 @@ npm i svelte-tiler @x0k/svelte-dnd
 
 ## Mental Model
 
-This section explains the conceptual model behind the library and how its core pieces fit together.
-
 ### Tile
 
 A **Tile** is the fundamental unit of the system. Everything in the layout is represented as a tree of tiles.
 
-Base type definitions:
+The core tile interfaces:
 
 ```ts
 declare const tileInsertKeys: unique symbol;
@@ -103,21 +111,15 @@ export interface Tile {
 }
 ```
 
-This definition:
+`Tile` is the broad structural shape used where the concrete tile type is not known. A tile module extends `TileBase` and exports its concrete interface as `Tile`, along with `TILE_TYPE`, `InsertData` (and `Options` where applicable), its component, and its lifecycle hooks. `Type` is the tile's `type` discriminator, and `InsertKeys` lists extra properties (besides `children`) that are required when inserting into the tile; pass `never` when there are none. `TileInsertData<STabs.Tile>` requires `children` and `titles`, while `TileInsertData<Split.Tile>` only requires `children`. Tile modules do not depend on other tile types.
 
-- Establishes a minimal structural contract (`id`, `type`, `children`)
-- Keeps each tile type isolated in its own module instead of relying on global declaration merging
-- Provides a broad `Tile` shape for generic tree operations and a concrete `TileBase<Type, InsertKeys>` marker for typed tile modules
-
-Each tile module exports its concrete interface as `Tile`. With a namespace import, use `Leaf.Tile`, `Split.Tile`, `Tabs.Tile`, or `STabs.Tile`. Tile modules also export the matching `InsertData` (and `Options` where applicable) under the same namespace. Import the concrete tile type where you need its fields:
+With a namespace import, refer to the concrete type as `Leaf.Tile`, `Split.Tile`, or `STabs.Tile`:
 
 ```ts
 import type * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
 
 type ConcreteLeaf = Leaf.Tile;
 ```
-
-The `Type` generic is the tile type discriminator. The required `InsertKeys` generic lists extra properties required when inserting into a tile; pass `never` when there are no extra required properties. `TileInsertData<Tabs.Tile>` therefore requires both `children` and `titles`, while `TileInsertData<Split.Tile>` only requires `children`. Tile modules do not depend on other tile types.
 
 ### TileDefinition
 
@@ -129,7 +131,7 @@ Each tile exposes lifecycle hooks that are invoked by the tiler in order to perf
 - `onRemoveChild` - invoked to remove a child tile at the specified index.
 - `onClear` - invoked when the tile itself cannot be removed (e.g. the root tile) and must reset or clear its internal state instead.
 
-Together with the Svelte component (`export default`), these hooks form a `TileDefinition`:
+Together with `TILE_TYPE` and the Svelte component (`export default`), these hooks form a `TileDefinition`:
 
 ```ts
 export type TileProps<T extends Tile> = {
@@ -141,6 +143,7 @@ export type TileProps<T extends Tile> = {
 export type TileComponent<T extends Tile> = Component<TileProps<T>>;
 
 export interface TileDefinition<T extends Tile> {
+  readonly TILE_TYPE: T['type'];
   default: TileComponent<T>;
   onInsert: (
     ctx: TilerContext<TileDefinitions, TileDnd>,
@@ -159,13 +162,13 @@ export interface TileDefinition<T extends Tile> {
 
 The tiler requests a structural change, but the tile fully controls how the mutation is performed.
 
-Definition hooks receive the broad `TilerContext<TileDefinitions, TileDnd>`: they are part of the definitions map that the context infers, so they cannot depend on that same inferred context type without a circular reference. The constructed context itself still exposes the exact tile union inferred from `definitions`.
+Definitions are passed as a list of tile modules, such as `definitions={[Leaf, STabs]}`. Each definition's `TILE_TYPE` identifies its tile type at runtime, and `TilerContext` infers its tile union from the list. Definition hooks receive the broad `TilerContext<TileDefinitions, TileDnd>` so tile modules do not depend on an app's inferred definitions.
 
-`TilerContext` is generic over the definitions map and the DnD context: `<Definitions, DndType>`. Neither type parameter has a default; use `TilerContext<TileDefinitions, TileDnd>` when only the broad context types are needed. When you construct a context from a `definitions` object with an existing `dnd`, `new TilerContext({ dnd, definitions })` infers both type parameters and its union of tile types from those definitions, so methods such as `insertIntoTile` are checked against the tile types you actually registered. If `ctx` and `dnd` reference each other through the lazy `dnd` getter, annotate one side to break the circular inference (as in the example below).
+`TilerContext` takes two required type parameters: `<Definitions, DndType>`. Constructing it as `new TilerContext({ dnd, definitions })` infers both, so methods such as `insertIntoTile` are checked against the registered tile types. Use `TilerContext<TileDefinitions, TileDnd>` when only the broad context is needed. With a lazy `dnd` getter, give the getter a return type to break circular inference (see the Context example below).
 
 Tile components are keyed by tile object identity: replacing a tile with another object unmounts the old component instance and mounts a new one. `tile` is not bindable, and the `child` snippet receives the child `Tile`, not an index (`{@render child(tile.children[i])}`).
 
-For example, a Tabs tile may decide that when its last child is removed, it should remove itself instead by calling `ctx.remove(tile)`. This mirrors the behavior of tab panels in editors such as VS Code.
+For example, an `STabs` tile may decide that when its last child is removed, it should remove itself instead by calling `ctx.remove(tile)`. This mirrors the behavior of tab panels in editors such as VS Code.
 
 This design keeps structural semantics inside the tile while the context provides the mutation primitives.
 
@@ -202,28 +205,21 @@ Example:
 
 ```svelte
 <script lang="ts">
-  import { createDnd, itemType } from '@x0k/svelte-dnd';
+  import { createDnd, itemType, resolveTarget } from '@x0k/svelte-dnd';
   import * as platform from '@x0k/svelte-dnd/platforms/dom/core';
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import {
     Panel,
-    createTileTargetResolver,
     TilerContext,
     setTilerContext,
     type Tile,
-    type TileDnd,
   } from 'svelte-tiler';
+  import * as Leaf from 'svelte-tiler/tiles/leaf.svelte';
+  import * as STabs from 'svelte-tiler/tiles/stabs.svelte';
 
-  const definitions = {/* your tiles */};
-  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
-    get dnd() {
-      return dnd;
-    },
-    definitions,
-  });
   const dnd = createDnd({
     platform,
-    resolveTarget: createTileTargetResolver(ctx),
+    resolveTarget,
     itemType: itemType<Tile>(),
     plugins: [pointerSensor()],
   });
@@ -231,20 +227,45 @@ Example:
     dnd[Symbol.dispose]();
   });
 
+  const definitions = [Leaf, STabs];
+  const ctx = new TilerContext({ dnd, definitions });
   setTilerContext(ctx);
 </script>
 
 <Panel bind:layout />
 ```
 
-`createTileTargetResolver(ctx)` ranks tile droppables by tile depth, then local
-priority, then geometry. `TilerContext` reads its options lazily, so `ctx` can
-be created before `dnd` and the resolver receives it directly.
-`@x0k/svelte-dnd`'s `resolveTarget` ignores tile depth. The `ctx`
-annotation breaks the circular type inference between `ctx` and the lazily
-referenced `dnd`; when `dnd` already exists,
-`new TilerContext({ dnd, definitions })` infers both type parameters without an
-annotation.
+Use `createTileTargetResolver(ctx)` instead of `resolveTarget` from
+`@x0k/svelte-dnd` when tile drop targets can nest or overlap across tiles, such
+as drop areas inside nested splits or tabs. It ranks eligible tile droppables by
+owner tile depth so the innermost tile wins before local priority and geometry;
+`resolveTarget` ignores tile depth.
+
+Because the resolver needs the context it resolves, construct `ctx` first with a
+lazy `dnd` getter. `TilerContext` reads its options lazily, so this works, and a
+return type on the getter breaks the circular type inference:
+
+```ts
+const definitions = [Leaf, STabs];
+const ctx = new TilerContext({
+  get dnd(): TileDnd {
+    return dnd;
+  },
+  definitions,
+});
+const dnd = createDnd({
+  platform,
+  resolveTarget: createTileTargetResolver(ctx),
+  itemType: itemType<Tile>(),
+  plugins: [pointerSensor()],
+});
+```
+
+When `dnd` already exists, `new TilerContext({ dnd, definitions })` infers both
+type parameters without an annotation.
+
+Components can read the installed context with `getTilerContext()`, which
+returns the broad `TilerContext<TileDefinitions, TileDnd>`.
 
 The `dnd` option is required: `Tiler`/`TilerContext` do not create one for you. Add plugins such as the cloned-element ghost when creating it:
 

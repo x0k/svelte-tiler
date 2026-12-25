@@ -29,14 +29,16 @@ test('generic types require explicit type arguments', () => {
   // @ts-expect-error TilerContextOptions requires Definitions and DndType
   type _TilerContextOptions = TilerContextOptions;
   expectTypeOf(getTilerContext).toBeFunction();
-  const ctx = getTilerContext<TileDefinitions, TileDnd>();
+  // @ts-expect-error getTilerContext takes no type arguments
+  getTilerContext<TileDefinitions, TileDnd>();
+  const ctx = getTilerContext();
   expectTypeOf(ctx).toEqualTypeOf<TilerContext<TileDefinitions, TileDnd>>();
 });
 
 test('tile definition hooks receive the broad context and concrete tile', () => {
-  const definitions = {
-    leaf: Leaf,
-    split: {
+  const definitions = [
+    Leaf,
+    {
       ...Split,
       onRemoveChild(ctx, tile, index) {
         expectTypeOf(ctx).toEqualTypeOf<
@@ -47,7 +49,7 @@ test('tile definition hooks receive the broad context and concrete tile', () => 
         Split.onRemoveChild(ctx, tile, index);
       },
     } satisfies TileDefinition<Split.Tile>,
-    tabs: {
+    {
       ...Tabs,
       onInsert(ctx, tile, index, data) {
         expectTypeOf(ctx).toEqualTypeOf<
@@ -58,8 +60,8 @@ test('tile definition hooks receive the broad context and concrete tile', () => 
         Tabs.onInsert(ctx, tile, index, data);
       },
     } satisfies TileDefinition<Tabs.Tile>,
-    stabs: STabs,
-  };
+    STabs,
+  ];
 
   const ctx = new TilerContext({ dnd, definitions });
   expectTypeOf(ctx.getTileById('')).toEqualTypeOf<
@@ -83,10 +85,11 @@ test('tile definition hooks receive the broad context and concrete tile', () => 
 });
 
 test('dnd helpers accept a concrete tiler context', () => {
-  const ctx = new TilerContext({
-    dnd,
-    definitions: { leaf: Leaf, tabs: Tabs },
-  });
+  const definitions = [Leaf, Tabs];
+  const ctx = new TilerContext({ dnd, definitions });
+  expectTypeOf(ctx.getTileById('')).toEqualTypeOf<
+    Leaf.Tile | Tabs.Tile | undefined
+  >();
   const isTabs = (data: Tile): data is Tabs.Tile => data.type === 'tabs';
 
   createTileDraggable(ctx, {
@@ -102,6 +105,28 @@ test('dnd helpers accept a concrete tiler context', () => {
   createDropOverlay<Tabs.Tile, DropParts>(ctx, {
     tile: Tabs.create({ tabs: [] }),
     accepts: isTabs,
+    onDrop: () => {},
+  });
+});
+
+test('createDropOverlay requires resolve for custom actions', () => {
+  const ctx = new TilerContext({
+    dnd,
+    definitions: [Leaf, Tabs],
+  });
+  const isTabs = (data: Tile): data is Tabs.Tile => data.type === 'tabs';
+  const tile = Tabs.create({ tabs: [] });
+
+  // @ts-expect-error custom actions require a resolver
+  createDropOverlay<Tabs.Tile, string>(ctx, {
+    tile,
+    accepts: isTabs,
+    onDrop: () => {},
+  });
+  createDropOverlay<Tabs.Tile, string>(ctx, {
+    tile,
+    accepts: isTabs,
+    resolve: () => 'custom',
     onDrop: () => {},
   });
 });

@@ -11,7 +11,7 @@ async function dragOnto(
 ) {
   await userEvent.dragAndDrop(source, target, {
     targetPosition: position,
-  } as never);
+  });
 }
 
 describe('stabs example', () => {
@@ -20,9 +20,9 @@ describe('stabs example', () => {
     container.classList.add('example');
 
     const swapBar = container.querySelector('[aria-label="Swap tabs"]')!;
-    const tabs = () => swapBar.querySelectorAll('[role="tab"]');
-    const toto = tabs()[0] as HTMLElement;
-    const titi = tabs()[2] as HTMLElement;
+    const tabs = () => swapBar.querySelectorAll<HTMLElement>('[role="tab"]');
+    const toto = tabs()[0];
+    const titi = tabs()[2];
     expect(toto).toHaveTextContent('Toto');
     expect(titi).toHaveTextContent('Titi');
 
@@ -33,10 +33,7 @@ describe('stabs example', () => {
       .toEqual(['Titi', 'Tata', 'Toto']);
 
     // Adjacent swap in the opposite direction.
-    await userEvent.dragAndDrop(
-      tabs()[2] as HTMLElement,
-      tabs()[1] as HTMLElement
-    );
+    await userEvent.dragAndDrop(tabs()[2], tabs()[1]);
 
     await expect
       .poll(() => [...tabs()].map((tab) => tab.textContent))

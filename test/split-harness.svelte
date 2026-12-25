@@ -51,7 +51,7 @@
 
   const ctx = new TilerContext({
     dnd,
-    definitions: { leaf: Leaf, split: Split, tabs: Tabs, stabs: STabs },
+    definitions: [Leaf, Split, Tabs, STabs],
   });
   setTilerContext(ctx);
 

@@ -1,4 +1,4 @@
-export * from './context.ts';
+export * from './context.svelte.js';
 export * from './model.js';
 export * from './dnd/index.js';
 

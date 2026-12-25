@@ -34,8 +34,8 @@
     setTilerContext,
     TilerContext,
     type Tile,
-    type TileDnd,
     type TileDraggable,
+    type TileSortableDnd,
   } from '#lib/index.js';
   import type { Constraint } from '#lib/shared/constraints.js';
   import { fromConstant, fromRecord } from '#lib/shared/registry.js';
@@ -43,8 +43,6 @@
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';
   import * as STabs from '#lib/tiles/stabs.svelte';
-
-  import * as tiles from './tiles.js';
 
   const names = new Map<string, string>();
   const content = new SvelteMap<string, string>();
@@ -95,9 +93,9 @@
       return portalEl;
     },
   };
-  const definitions = { ...tiles, leaf: Leaf, split: Split, stabs: STabs };
-  const ctx: TilerContext<typeof definitions, TileDnd> = new TilerContext({
-    get dnd() {
+  const definitions = [Leaf, Split, STabs];
+  const ctx = new TilerContext({
+    get dnd(): TileSortableDnd {
       return dnd;
     },
     definitions,
@@ -215,6 +213,7 @@
   {#if tile.children.length > 0}
     {const items = $derived(tabItems(tile))}
     <SortableList
+      {ctx}
       {tile}
       {items}
       accepts={isStabsTile}

@@ -15,8 +15,6 @@
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Tabs from '#lib/tiles/tabs.svelte';
 
-  import * as tiles from './tiles.js';
-
   const createLeaf = Leaf.setup(fromConstant(leaf));
   // Override app context
   Tabs.setup({});
@@ -60,7 +58,7 @@
 </script>
 
 <div class="tabs" bind:this={portalEl}>
-  <Tiler bind:layout definitions={{ ...tiles, leaf: Leaf, tabs: Tabs }} {dnd} />
+  <Tiler bind:layout definitions={[Leaf, Tabs]} {dnd} />
 </div>
 
 {#snippet leaf(tile: Leaf.Tile)}

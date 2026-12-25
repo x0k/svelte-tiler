@@ -9,10 +9,9 @@ async function dragOnto(
   target: Element,
   position: { x: number; y: number }
 ) {
-  // Vitest's `UserEventDragAndDropOptions` omits Playwright's `targetPosition`.
   await userEvent.dragAndDrop(source, target, {
     targetPosition: position,
-  } as never);
+  });
 }
 
 describe('editor example', () => {

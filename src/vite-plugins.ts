@@ -15,7 +15,6 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { parse, print } from 'svelte/compiler';
 import type { Plugin } from 'vite';
 
-import { removeTilesNamespace } from './transform-example-source.ts';
 import { transformTileImports } from './transform-tile-imports.ts';
 
 const shiki = createHighlighterCoreSync({
@@ -151,7 +150,7 @@ export function markedImport(): Plugin {
 }
 
 function fixImportsAndStyles(code: string): string {
-  return removeTilesNamespace(code)
+  return code
     .replaceAll('#lib', 'svelte-tiler')
     .replaceAll('/index.js', '')
     .replaceAll('.js', '')

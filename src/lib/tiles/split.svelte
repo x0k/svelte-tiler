@@ -2,7 +2,7 @@
   import type { Draggable } from '@x0k/svelte-dnd';
   import { createContext, type Snippet } from 'svelte';
 
-  import type { TileDefinitions, TilerContext } from '#lib/context.js';
+  import type { TileDefinitions, TilerContext } from '#lib/context.svelte.js';
   import type { TileDnd, TilePlatform } from '#lib/dnd/index.js';
   import {
     insertWithDeduplication,
@@ -90,11 +90,12 @@
     return s;
   }
 
-  export function onRemoveChild(
-    ctx: TilerContext<TileDefinitions, TileDnd>,
-    tile: Tile,
-    i: number
-  ) {
+  type HookContext = Pick<
+    TilerContext<TileDefinitions, TileDnd>,
+    'remove' | 'replace'
+  >;
+
+  export function onRemoveChild(ctx: HookContext, tile: Tile, i: number) {
     const previousLength = tile.children.length;
     tile.children.splice(i, 1);
     tile.weights.splice(i, 1);
@@ -114,13 +115,10 @@
     }
   }
 
-  export function onClear(
-    _ctx: TilerContext<TileDefinitions, TileDnd>,
-    _tile: Tile
-  ) {}
+  export function onClear(_ctx: unknown, _tile: Tile) {}
 
   export function onInsert(
-    _ctx: TilerContext<TileDefinitions, TileDnd>,
+    _ctx: unknown,
     tile: Tile,
     index: number,
     {

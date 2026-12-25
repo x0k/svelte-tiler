@@ -4,7 +4,7 @@
   import { createAttachmentKey } from 'svelte/attachments';
   import type { HTMLAttributes } from 'svelte/elements';
 
-  import type { TileDefinitions, TilerContext } from '#lib/context.js';
+  import type { TileDefinitions, TilerContext } from '#lib/context.svelte.js';
   import {
     insertWithDeduplication,
     type Tile as BaseTile,
@@ -106,11 +106,9 @@
     return create<H, E, A>;
   }
 
-  export function onRemoveChild(
-    ctx: TilerContext<TileDefinitions, TileDnd>,
-    tile: Tile,
-    i: number
-  ) {
+  type HookContext = Pick<TilerContext<TileDefinitions, TileDnd>, 'remove'>;
+
+  export function onRemoveChild(ctx: HookContext, tile: Tile, i: number) {
     const updateSelection = tile.selectedTab >= i;
     tile.children.splice(i, 1);
     tile.titles.splice(i, 1);
@@ -124,10 +122,7 @@
     }
   }
 
-  export function onClear(
-    _ctx: TilerContext<TileDefinitions, TileDnd>,
-    tile: Tile
-  ) {
+  export function onClear(_ctx: unknown, tile: Tile) {
     if (tile.children.length > 0) {
       tile.selectedTab = -1;
       tile.children.length = 0;
@@ -136,7 +131,7 @@
   }
 
   export function onInsert(
-    _ctx: TilerContext<TileDefinitions, TileDnd>,
+    _ctx: unknown,
     tile: Tile,
     i: number,
     data: InsertData
@@ -159,7 +154,7 @@
     payloadOf,
   } from '@x0k/svelte-dnd';
 
-  import { getTilerContext } from '#lib/context.js';
+  import { getTilerContext } from '#lib/context.svelte.js';
   import {
     createDropOverlay,
     createTileDraggable,
@@ -184,7 +179,7 @@
   const tabDraggableId = (childId: string) =>
     `tabs:${instanceId}:draggable:${childId}`;
 
-  const ctx = getTilerContext<TileDefinitions, TileDnd>();
+  const ctx = getTilerContext();
   const tabsCtx = hasContext() ? getContext() : undefined;
 
   const actions = $derived(

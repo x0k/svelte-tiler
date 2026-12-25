@@ -13,7 +13,12 @@ import type {
 } from './dnd/index.js';
 import type { Tile, TileComponent, TileInsertData } from './model.js';
 
+/**
+ * Tile hooks are typed against the broad context so tile modules do not
+ * depend on an app's definitions.
+ */
 export interface TileDefinition<T extends Tile> {
+  readonly TILE_TYPE: T['type'];
   default: TileComponent<T>;
   onRemoveChild: (
     ctx: TilerContext<TileDefinitions, TileDnd>,
@@ -29,7 +34,7 @@ export interface TileDefinition<T extends Tile> {
   onClear: (ctx: TilerContext<TileDefinitions, TileDnd>, tile: T) => void;
 }
 
-export type TileDefinitions = Record<string, TileDefinition<any>>;
+export type TileDefinitions = readonly TileDefinition<any>[];
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
@@ -41,26 +46,23 @@ export type TileOfDefinition<Def> = Def extends {
   ? AsTile<T>
   : Tile;
 
-export type TileUnion<Definitions extends TileDefinitions> = {
-  [K in keyof Definitions]: TileOfDefinition<Definitions[K]>;
-}[keyof Definitions];
+export type TileUnion<Definitions extends TileDefinitions> = TileOfDefinition<
+  Definitions[number]
+>;
 
-const [getRawTilerContext, setRawTilerContext] =
-  createContext<TilerContext<any, any>>();
+export type TileTypes<Definitions extends TileDefinitions> =
+  TileUnion<Definitions>['type'];
 
-export function getTilerContext<
+export type TileOfType<
   Definitions extends TileDefinitions,
-  DndType extends TileDnd,
->(): TilerContext<Definitions, DndType> {
-  return getRawTilerContext() as TilerContext<Definitions, DndType>;
-}
+  Type extends TileTypes<Definitions>,
+> =
+  string extends TileTypes<Definitions>
+    ? Tile
+    : Extract<TileUnion<Definitions>, { type: Type }>;
 
-export function setTilerContext<
-  Definitions extends TileDefinitions,
-  DndType extends TileDnd,
->(context: TilerContext<Definitions, DndType>) {
-  setRawTilerContext(context);
-}
+export const [getTilerContext, setTilerContext] =
+  createContext<TilerContext<TileDefinitions, TileDnd>>();
 
 export interface TilerContextOptions<
   Definitions extends TileDefinitions,
@@ -75,46 +77,86 @@ export interface TilerContextOptions<
   dnd: DndType;
 }
 
+type TileLink<Parent> =
+  | { kind: 'parent'; parent: Parent }
+  | { kind: 'replacer'; replacer: (tile: Tile) => void };
+
+interface TileState<Parent> {
+  link?: TileLink<Parent>;
+  depth?: number;
+  token?: object;
+}
+
+interface OperationState {
+  sourceRemoved?: boolean;
+  sourceIndex?: number;
+  normalizations?: Array<() => void>;
+}
+
 export class TilerContext<
   Definitions extends TileDefinitions,
   DndType extends TileDnd,
 > {
-  protected tiles = new SvelteMap<string, Tile>();
-  protected parents = new WeakMap<Tile, Tile>();
-  protected depths = new WeakMap<Tile, number>();
-  protected replacers = new WeakMap<Tile, (tile: Tile) => void>();
+  /** Mounted tiles, keyed by id for lookup. */
+  protected tiles = new SvelteMap<string, TileUnion<Definitions>>();
+  /** Per-tile tree links, mount depth, and registration identity. */
+  protected tileStates = new WeakMap<Tile, TileState<TileUnion<Definitions>>>();
   protected dragSourceInfos = new WeakMap<TileDraggable, TileDragSourceInfo>();
   protected dropTargetInfos = new WeakMap<TileDroppable, TileDropTargetInfo>();
-  protected removedDragSources = new WeakSet<TileOperation>();
-  protected dragSourceIndices = new WeakMap<TileOperation, number>();
-  protected registrationTokens = new WeakMap<Tile, object>();
-  protected pendingNormalizations = new WeakMap<
-    TileOperation,
-    Array<() => void>
-  >();
+  /** Per-operation source removal and deferred normalization state. */
+  protected operationStates = new WeakMap<TileOperation, OperationState>();
+  protected definitions: Definitions;
+  protected definitionsByType: Map<string, TileDefinition<any>>;
+  readonly dnd: DndType;
   protected activeSourceRemovalOp: TileOperation | undefined;
   protected sourceRemovalDepth = 0;
   protected finishSubscribed = false;
 
-  constructor(
-    protected readonly options: TilerContextOptions<Definitions, DndType>
-  ) {}
-
-  protected get definitions(): Definitions {
-    return this.options.definitions;
+  constructor(options: TilerContextOptions<Definitions, DndType>) {
+    this.definitions = $derived(options.definitions);
+    this.definitionsByType = $derived.by(() => {
+      const definitions = new Map<string, TileDefinition<any>>();
+      for (const definition of this.definitions) {
+        if (!definitions.has(definition.TILE_TYPE)) {
+          definitions.set(definition.TILE_TYPE, definition);
+        }
+      }
+      return definitions;
+    });
+    this.dnd = $derived(options.dnd);
   }
 
-  /**
-   * Tile hooks are typed against the broad context so tile modules do not
-   * depend on an app's definitions map. This is the same runtime context
-   * widened to the hook-facing context type.
-   */
-  protected get hookContext(): TilerContext<TileDefinitions, TileDnd> {
-    return this as unknown as TilerContext<TileDefinitions, TileDnd>;
+  protected getDefinition(type: string): TileDefinition<any> {
+    const definition = this.definitionsByType.get(type);
+    if (definition === undefined) {
+      throw new Error(`Tile definition not found: "${type}"`);
+    }
+    return definition;
   }
 
-  get dnd(): DndType {
-    return this.options.dnd;
+  protected getTileState(tile: Tile): TileState<TileUnion<Definitions>> {
+    let state = this.tileStates.get(tile);
+    if (state === undefined) {
+      state = {};
+      this.tileStates.set(tile, state);
+    }
+    return state;
+  }
+
+  protected clearTileLink(tile: Tile) {
+    const state = this.tileStates.get(tile);
+    if (state !== undefined) {
+      state.link = undefined;
+    }
+  }
+
+  protected getOperationState(op: TileOperation): OperationState {
+    let state = this.operationStates.get(op);
+    if (state === undefined) {
+      state = {};
+      this.operationStates.set(op, state);
+    }
+    return state;
   }
 
   registerTileDragSource(draggable: TileDraggable, info: TileDragSourceInfo) {
@@ -128,17 +170,18 @@ export class TilerContext<
   }
 
   removeTileDragSource(op: TileOperation, info: TileDragSourceInfo) {
-    if (this.removedDragSources.has(op)) {
+    const state = this.getOperationState(op);
+    if (state.sourceRemoved) {
       return;
     }
-    this.removedDragSources.add(op);
+    state.sourceRemoved = true;
     const parent = this.getTileById(info.parentTileId);
     if (!parent) {
       return;
     }
     const index = parent.children.findIndex((c) => c.id === info.childId);
     if (index >= 0) {
-      this.dragSourceIndices.set(op, index);
+      state.sourceIndex = index;
       this.runSourceRemoval(op, () => {
         this.removeChildFrom(parent, index);
       });
@@ -165,13 +208,14 @@ export class TilerContext<
   }
 
   protected deferNormalization(op: TileOperation, normalize: () => void) {
-    let pending = this.pendingNormalizations.get(op);
+    const state = this.getOperationState(op);
+    let pending = state.normalizations;
     if (!pending) {
       pending = [];
-      this.pendingNormalizations.set(op, pending);
+      state.normalizations = pending;
       if (!this.finishSubscribed) {
         this.finishSubscribed = true;
-        subscribeTileDropFinish(this.options.dnd, (finishedOp) => {
+        subscribeTileDropFinish(this.dnd, (finishedOp) => {
           this.flushNormalizations(finishedOp);
         });
       }
@@ -180,11 +224,12 @@ export class TilerContext<
   }
 
   protected flushNormalizations(op: TileOperation) {
-    const pending = this.pendingNormalizations.get(op);
-    if (!pending) {
+    const state = this.operationStates.get(op);
+    if (state === undefined || !state.normalizations) {
       return;
     }
-    this.pendingNormalizations.delete(op);
+    const pending = state.normalizations;
+    state.normalizations = undefined;
     for (const normalize of pending) {
       normalize();
     }
@@ -205,28 +250,39 @@ export class TilerContext<
   protected isTileAttached(tile: Tile) {
     let current = tile;
     while (true) {
-      const parent = this.parents.get(current);
-      if (!parent) {
-        return this.replacers.has(current);
-      }
-      if (!parent.children.includes(current)) {
+      const link = this.tileStates.get(current)?.link;
+      if (!link) {
         return false;
       }
-      current = parent;
+      if (link.kind === 'replacer') {
+        return true;
+      }
+      if (!link.parent.children.includes(current)) {
+        return false;
+      }
+      current = link.parent;
     }
   }
 
-  protected setChild(tile: Tile, parent: Tile) {
-    this.replacers.delete(tile);
-    this.parents.set(tile, parent);
+  protected setChild(tile: Tile, parent: TileUnion<Definitions>) {
+    this.getTileState(tile).link = { kind: 'parent', parent };
   }
 
-  protected setRoot(tile: Tile, replacer: (tile: Tile) => void) {
-    this.parents.delete(tile);
-    this.replacers.set(tile, replacer);
+  protected setRoot(
+    tile: TileUnion<Definitions>,
+    replacer: (tile: Tile) => void
+  ) {
+    this.getTileState(tile).link = { kind: 'replacer', replacer };
+  }
+
+  protected isDefinedTile(tile: Tile): tile is TileUnion<Definitions> {
+    return this.definitionsByType.has(tile.type);
   }
 
   protected adoptChildren(tile: Tile) {
+    if (!this.isDefinedTile(tile)) {
+      throw new Error(`Tile definition not found: "${tile.type}"`);
+    }
     for (const child of tile.children) {
       this.setChild(child, tile);
       this.adoptChildren(child);
@@ -235,7 +291,7 @@ export class TilerContext<
 
   /** Original child index removed from its parent for this operation. */
   getTileDragSourceIndex(op: TileOperation): number | undefined {
-    return this.dragSourceIndices.get(op);
+    return this.operationStates.get(op)?.sourceIndex;
   }
 
   registerTileDropTarget(droppable: TileDroppable, info: TileDropTargetInfo) {
@@ -249,46 +305,42 @@ export class TilerContext<
   }
 
   registerTile(
-    tile: Tile,
-    parent: Tile | ((tile: Tile) => void),
+    tile: TileUnion<Definitions>,
+    parent: TileUnion<Definitions> | ((tile: Tile) => void),
     depth: number
   ): () => void {
-    if (DEV && this.registrationTokens.has(tile)) {
+    const state = this.getTileState(tile);
+    if (DEV && state.token !== undefined) {
       throw new Error(
         `Tile "${tile.id}" is mounted more than once in this TilerContext`
       );
     }
     const token = {};
-    this.registrationTokens.set(tile, token);
+    state.token = token;
+    state.depth = depth;
+    state.link =
+      typeof parent === 'function'
+        ? { kind: 'replacer', replacer: parent }
+        : { kind: 'parent', parent };
     this.tiles.set(tile.id, tile);
-    this.depths.set(tile, depth);
-    if (typeof parent === 'function') {
-      this.parents.delete(tile);
-      this.replacers.set(tile, parent);
-    } else {
-      this.replacers.delete(tile);
-      this.parents.set(tile, parent);
-    }
     return () => {
-      if (this.registrationTokens.get(tile) !== token) {
+      if (this.tileStates.get(tile)?.token !== token) {
         return;
       }
-      this.registrationTokens.delete(tile);
+      this.tileStates.delete(tile);
       if (this.tiles.get(tile.id) === tile) {
         this.tiles.delete(tile.id);
       }
-      this.depths.delete(tile);
-      this.parents.delete(tile);
-      this.replacers.delete(tile);
     };
   }
 
   getTileById(tileId: string): TileUnion<Definitions> | undefined {
-    return this.tiles.get(tileId) as TileUnion<Definitions> | undefined;
+    return this.tiles.get(tileId);
   }
 
   getTileParent(tile: Tile): TileUnion<Definitions> | undefined {
-    return this.parents.get(tile) as TileUnion<Definitions> | undefined;
+    const link = this.tileStates.get(tile)?.link;
+    return link?.kind === 'parent' ? link.parent : undefined;
   }
 
   /**
@@ -297,7 +349,7 @@ export class TilerContext<
    */
   getTileDepth(tileId: string): number {
     const tile = this.getTileByIdOrThrow(tileId);
-    const depth = this.depths.get(tile);
+    const depth = this.tileStates.get(tile)?.depth;
     if (depth === undefined) {
       throw new Error(`Tile "${tileId}" is not registered with a depth`);
     }
@@ -305,13 +357,10 @@ export class TilerContext<
   }
 
   getTileComponent(tile: Tile): TileComponent<Tile> {
-    const definition = this.definitions[
-      tile.type as keyof Definitions
-    ] as TileDefinition<any>;
-    return definition.default;
+    return this.getDefinition(tile.type).default;
   }
 
-  replace(tile: Tile, replace: Tile) {
+  replace(tile: Tile, replace: TileUnion<Definitions>) {
     if (this.sourceRemovalDepth > 0 && this.activeSourceRemovalOp) {
       const children = tile.children.slice();
       this.deferNormalization(this.activeSourceRemovalOp, () => {
@@ -321,72 +370,77 @@ export class TilerContext<
       });
       return;
     }
-    const parent = this.parents.get(tile);
-    if (parent) {
+    const link = this.tileStates.get(tile)?.link;
+    if (link?.kind === 'parent') {
+      const parent = link.parent;
       const index = parent.children.indexOf(tile);
       if (index < 0) {
         throw new Error(`Invalid parent for "${tile.id}" tile`);
       }
       parent.children[index] = replace;
-      this.parents.delete(tile);
-      this.replacers.delete(tile);
+      this.clearTileLink(tile);
       this.setChild(replace, parent);
       this.adoptChildren(replace);
       return;
     }
-    const replacer = this.replacers.get(tile);
+    const replacer = link?.kind === 'replacer' ? link.replacer : undefined;
     if (!replacer) {
       throw new Error(`Unregistered tile: "${tile.id}"`);
     }
     replacer(replace);
-    this.parents.delete(tile);
-    this.replacers.delete(tile);
+    this.clearTileLink(tile);
     this.setRoot(replace, replacer);
     this.adoptChildren(replace);
   }
 
-  replaceTile(tileId: string, replace: Tile) {
+  replaceTile(tileId: string, replace: TileUnion<Definitions>) {
     this.replace(this.getTileByIdOrThrow(tileId), replace);
   }
 
   insertInto<T extends Tile>(tile: T, index: number, data: TileInsertData<T>) {
     const previous = tile.children.slice();
-    const definition = this.definitions[
-      tile.type as keyof Definitions
-    ] as TileDefinition<any>;
-    definition.onInsert(this.hookContext, tile, index, data);
+    this.getDefinition(tile.type).onInsert(this, tile, index, data);
     for (const old of previous) {
-      if (!tile.children.includes(old) && this.parents.get(old) === tile) {
-        this.parents.delete(old);
+      if (!tile.children.includes(old)) {
+        const link = this.tileStates.get(old)?.link;
+        if (link?.kind === 'parent' && Object.is(link.parent, tile)) {
+          this.clearTileLink(old);
+        }
       }
     }
     this.adoptChildren(tile);
   }
 
-  insertIntoTile<K extends keyof Definitions>(
+  protected isTileOfType<K extends TileTypes<Definitions>>(
+    tile: TileUnion<Definitions>,
+    type: K
+  ): tile is TileUnion<Definitions> & TileOfType<Definitions, K> {
+    return tile.type === type;
+  }
+
+  insertIntoTile<K extends TileTypes<Definitions>>(
     tileId: string,
     type: K,
     index: number,
-    data: TileInsertData<TileOfDefinition<Definitions[K]>>
+    data: TileInsertData<TileOfType<Definitions, K>>
   ) {
     const tile = this.getTileByIdOrThrow(tileId);
-    if (tile.type !== type) {
+    if (!this.isTileOfType(tile, type)) {
       throw new Error(
-        `Tile type mismatch: expected "${String(type)}", but got "${tile.type}"`
+        `Tile "${tileId}" does not match expected type "${type}"`
       );
     }
-    const tileOfType = tile as TileOfDefinition<Definitions[K]>;
-    this.insertInto(tileOfType, index, data);
+    this.insertInto(tile, index, data);
   }
 
   removeChildFrom(tile: Tile, index: number) {
     const child = tile.children[index];
-    const definition = this.definitions[
-      tile.type as keyof Definitions
-    ] as TileDefinition<any>;
-    definition.onRemoveChild(this.hookContext, tile, index);
-    if (child !== undefined && this.parents.get(child) === tile) {
-      this.parents.delete(child);
+    this.getDefinition(tile.type).onRemoveChild(this, tile, index);
+    if (child !== undefined) {
+      const link = this.tileStates.get(child)?.link;
+      if (link?.kind === 'parent' && link.parent === tile) {
+        this.clearTileLink(child);
+      }
     }
   }
 
@@ -404,21 +458,18 @@ export class TilerContext<
       });
       return;
     }
-    const parent = this.parents.get(tile);
-    if (parent === undefined) {
-      const definition = this.definitions[
-        tile.type as keyof Definitions
-      ] as TileDefinition<any>;
-      definition.onClear(this.hookContext, tile);
+    const link = this.tileStates.get(tile)?.link;
+    if (link?.kind !== 'parent') {
+      this.getDefinition(tile.type).onClear(this, tile);
       return;
     }
+    const parent = link.parent;
     const index = parent.children.indexOf(tile);
     if (index < 0) {
       throw new Error(`Invalid parent for "${tile.id}" tile`);
     }
     this.removeChildFrom(parent, index);
-    this.parents.delete(tile);
-    this.replacers.delete(tile);
+    this.clearTileLink(tile);
   }
 
   removeTile(tileId: string) {

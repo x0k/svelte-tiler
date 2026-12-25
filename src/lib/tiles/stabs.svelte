@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { createContext, type Snippet } from 'svelte';
 
-  import type { TileDefinitions, TilerContext } from '#lib/context.js';
+  import type { TileDefinitions, TilerContext } from '#lib/context.svelte.js';
   import type { TileDnd } from '#lib/dnd/index.js';
   import {
     insertWithDeduplication,
@@ -69,11 +69,9 @@
     return create<B, C>;
   }
 
-  export function onRemoveChild(
-    ctx: TilerContext<TileDefinitions, TileDnd>,
-    tile: Tile,
-    i: number
-  ) {
+  type HookContext = Pick<TilerContext<TileDefinitions, TileDnd>, 'remove'>;
+
+  export function onRemoveChild(ctx: HookContext, tile: Tile, i: number) {
     const updateSelection = tile.selectedTab >= i;
     tile.children.splice(i, 1);
     tile.titles.splice(i, 1);
@@ -87,10 +85,7 @@
     }
   }
 
-  export function onClear(
-    _ctx: TilerContext<TileDefinitions, TileDnd>,
-    tile: Tile
-  ) {
+  export function onClear(_ctx: unknown, tile: Tile) {
     if (tile.children.length > 0) {
       tile.selectedTab = -1;
       tile.children.length = 0;
@@ -99,7 +94,7 @@
   }
 
   export function onInsert(
-    _ctx: TilerContext<TileDefinitions, TileDnd>,
+    _ctx: unknown,
     tile: Tile,
     i: number,
     data: InsertData

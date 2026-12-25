@@ -13,8 +13,6 @@
   import * as Leaf from '#lib/tiles/leaf.svelte';
   import * as Split from '#lib/tiles/split.svelte';
 
-  import * as tiles from './tiles.js';
-
   const createLeaf = Leaf.setup(fromConstant(leaf));
 
   const dnd = createDnd({
@@ -62,11 +60,7 @@
 </script>
 
 <div class="split">
-  <Tiler
-    bind:layout
-    definitions={{ ...tiles, leaf: Leaf, split: Split }}
-    {dnd}
-  />
+  <Tiler bind:layout definitions={[Leaf, Split]} {dnd} />
 </div>
 
 {#snippet leaf(tile: Leaf.Tile)}

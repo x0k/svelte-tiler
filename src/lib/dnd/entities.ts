@@ -13,7 +13,7 @@ import {
   type PlatformElement,
 } from '@x0k/svelte-dnd';
 
-import type { TileDefinitions, TilerContext } from '../context.js';
+import type { TileDefinitions, TilerContext } from '../context.svelte.js';
 import type { Tile } from '../model.js';
 
 /** The DOM platform type used by tiler drag-and-drop contexts. */

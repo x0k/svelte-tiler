@@ -27,6 +27,7 @@ export interface Tile {
   readonly [tileInsertKeys]?: PropertyKey;
 }
 
+/** Broad tile `type` discriminator; use `TileTypes<Definitions>` for registered types. */
 export type TileType = Tile['type'];
 
 type TileInsertKeysOf<T extends Tile> = T extends {
@@ -81,6 +82,14 @@ export function createTileTypeGuard<T extends { type: string }>(
   return (value): value is T => value.type === module.TILE_TYPE;
 }
 
+function getArrayProperty(source: object, key: string): unknown[] {
+  const value: unknown = Reflect.get(source, key);
+  if (!Array.isArray(value)) {
+    throw new Error(`Tile array property "${key}" must be an array`);
+  }
+  return value;
+}
+
 /**
  * @returns Returns the insertion position taking into account removed duplicates
  */
@@ -94,30 +103,40 @@ export function insertWithDeduplication<T extends Tile>(
   }
 ) {
   const newIds = new Set(arrays.children.map((c) => c.id));
-  let write = 0;
+  const children = tile.children;
+  const length = children.length;
   let shift = 0;
-  const c = tile.children;
-  const l = c.length;
-  const keys = Object.keys(arrays) as Array<
-    Exclude<TileArrayProperty<T>, 'children'> | 'children'
-  >;
-  const tileArrays = keys.map((key) => tile[key] as unknown[]);
-  for (let read = 0; read < l; read++) {
-    if (!newIds.has(c[read].id)) {
-      for (const arr of tileArrays) {
-        arr[write] = arr[read];
-      }
-      write++;
-    } else if (read < i) {
+  for (let read = 0; read < length; read++) {
+    if (newIds.has(children[read].id) && read < i) {
       shift++;
     }
   }
   i -= shift;
-  for (const key of keys) {
-    const tileArray = tile[key] as unknown[];
-    const values = arrays[key] as unknown[];
+
+  // Keep tile.children untouched while the aligned arrays are compacted.
+  for (const key of Object.keys(arrays)) {
+    if (key === 'children') {
+      continue;
+    }
+    const tileArray = getArrayProperty(tile, key);
+    const values = getArrayProperty(arrays, key);
+    let write = 0;
+    for (let read = 0; read < length; read++) {
+      if (!newIds.has(children[read].id)) {
+        tileArray[write++] = tileArray[read];
+      }
+    }
     tileArray.length = write;
     tileArray.splice(i, 0, ...values);
   }
+
+  let write = 0;
+  for (let read = 0; read < length; read++) {
+    if (!newIds.has(children[read].id)) {
+      children[write++] = children[read];
+    }
+  }
+  children.length = write;
+  children.splice(i, 0, ...arrays.children);
   return i;
 }

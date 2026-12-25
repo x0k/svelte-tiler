@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { createContext, type Snippet } from 'svelte';
 
-  import type { TileDefinition } from '#lib/context.js';
+  import type { TileDefinition } from '#lib/context.svelte.js';
   import type {
     Tile as BaseTile,
     TileBase,

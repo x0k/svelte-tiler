@@ -5,7 +5,7 @@ import {
   type Draggable,
 } from '@x0k/svelte-dnd';
 
-import type { TileDefinitions, TilerContext } from '../context.js';
+import type { TileDefinitions, TilerContext } from '../context.svelte.js';
 import type { Tile } from '../model.js';
 import {
   DEFAULT_EDGE_RATIO,
@@ -82,18 +82,23 @@ export interface DropOverlayDropContext<Accepted extends Tile, Action> {
   readonly sourceIndex: number | undefined;
 }
 
-export interface CreateDropOverlayOptions<Accepted extends Tile, Action> {
+type IsEqual<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+
+export type DropOverlayResolveOptions<Accepted extends Tile, Action> =
+  IsEqual<Action, DropParts> extends true
+    ? { resolve?: DropResolver<Accepted, Action> }
+    : { resolve: DropResolver<Accepted, Action> };
+
+export interface CreateDropOverlayBaseOptions<Accepted extends Tile, Action> {
   /** Tile that owns this overlay; used for depth priority and target ids. */
   tile: Tile;
   /** Stable identity within the context. Defaults to a random UUID. */
   id?: string;
   /** Whether a dragged payload can target this overlay. */
   accepts: (data: Tile) => data is Accepted;
-  /**
-   * Resolves the drop action from geometry and payload. Return `undefined`
-   * to reject the hit so outer overlays can claim the drop.
-   */
-  resolve?: DropResolver<Accepted, Action>;
   onDrop: (context: DropOverlayDropContext<Accepted, Action>) => void;
   /** Edge band ratio used for `parts` and the default grid resolver. @default 0.1 */
   edgeRatio?: number;
@@ -106,6 +111,12 @@ export interface CreateDropOverlayOptions<Accepted extends Tile, Action> {
    */
   removeSource?: boolean;
 }
+
+export type CreateDropOverlayOptions<
+  Accepted extends Tile,
+  Action,
+> = CreateDropOverlayBaseOptions<Accepted, Action> &
+  DropOverlayResolveOptions<Accepted, Action>;
 
 function geometryAt(
   rect: DropRect,
@@ -149,6 +160,19 @@ export function createDropOverlay<Accepted extends Tile, Action>(
   ctx: TileDropOverlayContext,
   options: CreateDropOverlayOptions<Accepted, Action>
 ): DropOverlayState<Action> {
+  return createDropOverlayWithOptionalResolve(ctx, options);
+}
+
+/** @internal The public option types enforce when `resolve` is required. */
+export function createDropOverlayWithOptionalResolve<
+  Accepted extends Tile,
+  Action,
+>(
+  ctx: TileDropOverlayContext,
+  options: CreateDropOverlayBaseOptions<Accepted, Action> & {
+    resolve?: DropResolver<Accepted, Action>;
+  }
+): DropOverlayState<Action> {
   const id = options.id ?? `drop-overlay:${crypto.randomUUID()}`;
   let action = $state.raw<Action | undefined>(undefined);
   let hpart = $state.raw<EdgePart | undefined>(undefined);
@@ -180,7 +204,7 @@ export function createDropOverlay<Accepted extends Tile, Action>(
     if (resolve) {
       return resolve(input);
     }
-    // When `resolve` is omitted, use `DropParts` as the action type.
+    // `resolve` is optional only when `Action` is exactly `DropParts`.
     const { hpart, vpart } = input.parts;
     return hpart === undefined || vpart === undefined
       ? undefined

@@ -27,7 +27,7 @@ async function dragResizer(container: HTMLElement, index: number, dx: number) {
       x: targetX - splitRect.left,
       y: splitRect.height / 2,
     },
-  } as never);
+  });
 }
 
 describe('split resizer', () => {

@@ -11,7 +11,7 @@ import {
   type SortableBehavior,
 } from '@x0k/svelte-dnd/sortable';
 
-import type { TileDefinitions, TilerContext } from '../context.js';
+import type { TileDefinitions, TilerContext } from '../context.svelte.js';
 import type { Tile, TileInsertData } from '../model.js';
 import type { TileDroppable, TilePlatform } from './entities.js';
 
@@ -19,8 +19,8 @@ import type { TileDroppable, TilePlatform } from './entities.js';
 export type TileSortableDnd = Dnd<Tile, LayoutPlatform<TilePlatform>>;
 
 /** Context capabilities required to build a tile sortable. */
-export type TileSortableContext<Plat extends TilePlatform> = Pick<
-  TilerContext<TileDefinitions, Dnd<Tile, LayoutPlatform<Plat>>>,
+export type TileSortableContext = Pick<
+  TilerContext<TileDefinitions, TileSortableDnd>,
   | 'dnd'
   | 'getTileDragSourceInfo'
   | 'insertInto'
@@ -29,8 +29,8 @@ export type TileSortableContext<Plat extends TilePlatform> = Pick<
   | 'removeTileDragSource'
 >;
 
-function ensureSourceRemoved<Plat extends TilePlatform>(
-  ctx: TileSortableContext<Plat>,
+function ensureSourceRemoved(
+  ctx: TileSortableContext,
   dragId: PointerId
 ): boolean {
   const op = operations(ctx.dnd).get(dragId);
@@ -63,16 +63,15 @@ export interface CreateTileSortableOptions<
  * Creates a single-list sortable for a tile. Foreign drops remove the active
  * source child (once) and insert the dragged item into this tile when
  * `accepts` matches the dragged payload; all other events are delegated to
- * `behavior`. Requires a DnD platform with `layoutRectOf` and must be called
- * during Svelte component, snippet, or block initialization. The returned
- * sortable is not owned by the DnD context; dispose it with `using` or
- * register it with `own(ctx.dnd, sortable)`.
+ * `behavior`. The context's `dnd` type must include `layoutRectOf` and this
+ * function must be called during Svelte component, snippet, or block
+ * initialization. The returned sortable is not owned by the DnD context;
+ * dispose it with `using` or register it with `own(ctx.dnd, sortable)`.
  */
 export function createTileSortable<
   T extends Tile,
   Item extends T & TileInsertData<T>,
-  Plat extends TilePlatform,
->(ctx: TileSortableContext<Plat>, options: CreateTileSortableOptions<T, Item>) {
+>(ctx: TileSortableContext, options: CreateTileSortableOptions<T, Item>) {
   const sortable = createSortableList(
     ctx.dnd,
     sortableConfig({

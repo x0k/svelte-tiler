@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'vitest';
 
-import type { TileDefinitions, TilerContext } from '../context.js';
-import type { TileDnd } from '../dnd/index.js';
 import type { Tile } from '../model.js';
 import type * as Leaf from './leaf.svelte';
 import type * as STabs from './stabs.svelte';
@@ -27,7 +25,7 @@ function stabs(tabs: [string, Tile][], selectedTab = 0): STabs.Tile {
   };
 }
 
-const ctx = {} as TilerContext<TileDefinitions, TileDnd>;
+const ctx = { remove() {} };
 
 describe('stabs tile hooks', () => {
   test('adjusts selectedTab when removing and inserting tabs', () => {
@@ -60,12 +58,12 @@ describe('stabs tile hooks', () => {
 
   test('delegates to the context when its last remaining tab is removed', () => {
     const tile = stabs([['Only', leaf('only')]], 0);
-    let removed: STabs.Tile | undefined;
+    let removed: Tile | undefined;
     const removeCtx = {
-      remove(value: STabs.Tile) {
+      remove(value: Tile) {
         removed = value;
       },
-    } as unknown as TilerContext<TileDefinitions, TileDnd>;
+    };
 
     onRemoveChild(removeCtx, tile, 0);
 
