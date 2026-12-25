@@ -1,3 +1,4 @@
+import { DEV } from 'esm-env';
 import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -208,6 +209,11 @@ export class TilerContext<DndType extends TileDnd = TileDnd> {
     parent: Tile | ((tile: Tile) => void),
     depth: number
   ): () => void {
+    if (DEV && this.registrationTokens.has(tile)) {
+      throw new Error(
+        `Tile "${tile.id}" is mounted more than once in this TilerContext`
+      );
+    }
     const token = {};
     this.registrationTokens.set(tile, token);
     this.tiles.set(tile.id, tile);

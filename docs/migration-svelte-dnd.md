@@ -14,7 +14,7 @@ The old `svelte-tiler/shared/dnd.svelte` module (`DndContext`, `DragSource`,
 implicit default context. You need this guide if you created your own
 drag-and-drop context, extended `DragSource`/`DropTarget`, used the
 `shared/dnd` imports directly, or are updating custom tile components and drop
-overlays to the new APIs.
+targets to the new APIs.
 
 ## Creating a context
 
@@ -164,25 +164,25 @@ const droppable = createTileDroppable(ctx, {
 
 - `createTileDroppable` accepts the same options as `createDroppable` from
   `@x0k/svelte-dnd` plus the required `getOwnerTileId`, which
-  `createTileTargetResolver(ctx)` uses to rank targets by tile depth. The
-  former `getTargetTileId` option has been removed.
+  `createTileTargetResolver(ctx)` uses to rank targets by tile depth. The old
+  `TileDropTarget.getTargetTileId` override is no longer needed: source removal
+  and structural normalization are handled by the context until the operation
+  finishes.
 - Removing the dragged child is immediate. Structural normalization triggered
   by `onRemoveChild` (`ctx.remove`, `ctx.replace`, such as clearing an emptied
   container or collapsing a split) is deferred until the drag operation
-  finishes, after the target's `onDrop`, via `subscribeTileDropFinish`. The
-  target can therefore reuse the source tile (for example as a split pivot)
-  before normalization runs.
-- `ctx.isOwnChild(draggable, tileId)` has been removed; compare
-  `ctx.getTileDragSourceInfo(draggable)?.parentTileId === tileId` (or use
-  `source?.parentTileId` from `DropOverlay`).
-- `ctx.getDropOperation()` and `ctx.withDropOperation()` have been removed.
-  Hooks already receive the operation; `subscribeTileDropFinish(dnd, handler)`
-  lets custom logic run per operation on `finish`.
+  finishes, after the target's `onDrop`. The target can therefore reuse the
+  source tile (for example as a split pivot) before normalization runs.
+- Own-child checks now compare
+  `ctx.getTileDragSourceInfo(draggable)?.parentTileId === tileId` instead of
+  using `TileDropTarget.isOwnChild`.
+- `subscribeTileDropFinish(dnd, handler)` lets custom logic run per operation
+  on `finish`.
 
 The returned entities are ordinary `@x0k/svelte-dnd` descriptors: attach
-them with `drag` / `drop`. If the same component can be mounted more than once
-for one tile, scope entity ids to the component instance to avoid
-registrations replacing each other.
+them with `drag` / `drop`. If the same component is mounted for more than one
+tile, scope entity ids to the component instance to avoid registrations
+replacing each other.
 
 Split resizers use a separate internal DnD context (one per split component),
 so plugins and listeners configured on the application `dnd` do not observe
@@ -226,113 +226,18 @@ After:
 
 Do not bind `tile` (`bind:tile` was removed); mutate the tile object or use
 `TilerContext` methods. The `leaf` snippet now receives `(tile, parent)`
-instead of `(tile, index, parent)`, and the `stabs` bar snippet receives
-`(tile, parent)` instead of `(tile, index, parent)`. The `tabs` header snippet
+instead of `(tile, index, parent)`. The `tabs` header snippet
 (`(props, tile, index, draggable)`) and the split resizer snippet
-(`(draggable, tile, index)`) are unchanged.
+(`(draggable, tile, index)`) keep their argument shapes; their `draggable`
+argument is now a `@x0k/svelte-dnd` entity.
 
-`TilerContext.registerTile(tile, parent, depth)` now returns a dispose
-callback. `TileInstance` calls it from an effect cleanup; custom renderers
-built directly on the context must do the same. Registrations are
-token-checked so late disposal cannot remove a newer tile with the same id.
-
-## `stabs` content wrapper
-
-`stabs` no longer has a separate `empty` option or snippet. Instead, `content`
-wraps the content area and receives a `renderContent` snippet plus
-`(tile, parent)`. This lets the consumer own content layout, empty state, and
-drop overlay behavior while still rendering the selected tab through
-`renderContent()`. The `bar` snippet no longer receives an index.
-
-Before:
-
-```ts
-const createStabs = STabs.setup({
-  bars: fromRecord({ editor: editorBar }),
-  empty: fromRecord({ editor: editorEmpty }),
-});
-createStabs({ bar: 'editor', empty: 'editor', tabs });
-```
-
-```svelte
-{#snippet editorEmpty(tile: Tiles['stabs'], index: number)}
-  No tabs
-{/snippet}
-```
-
-After:
-
-```ts
-const createStabs = STabs.setup({
-  bars: fromRecord({ editor: editorBar }),
-  content: fromRecord({ editor: editorContent }),
-});
-createStabs({ bar: 'editor', content: 'editor', tabs });
-```
-
-```svelte
-{#snippet editorContent(
-  renderContent: Snippet,
-  tile: Tiles['stabs'],
-  parent: Tile | undefined
-)}
-  {#if tile.children[tile.selectedTab]}
-    {@render renderContent()}
-  {:else}
-    No tabs
-  {/if}
-{/snippet}
-```
-
-If `content` is omitted, `stabs` renders the selected child directly when
-there is one.
-
-## Drop overlays
-
-`createDropOverlay` / `DropOverlay` keep the dragged payload as data and no
-longer expose the raw `@x0k/svelte-dnd` draggable:
-
-- `accepts` is now `(data: Tile) => data is Accepted` — a payload-only type
-  guard.
-- `onDrop` receives `source: TileDragSourceInfo | undefined` alongside
-  `sourceIndex`, where `TileDragSourceInfo` is `{ parentTileId, childId }`.
-- `resolve`/`DropResolveInput` and `DropOverlayState` no longer contain
-  `draggable`.
-- `getTargetTileId` has been removed; source removal and structural
-  normalization are handled by the context until the operation finishes.
-
-Before:
-
-```ts
-const overlay = createDropOverlay(ctx, {
-  tile,
-  accepts: (data, draggable) => data.type === 'stabs',
-  getTargetTileId: (action, op) => tile.id,
-  onDrop({ data, draggable }) {
-    const source = ctx.getTileDragSourceInfo(draggable);
-    if (source?.parentTileId === tile.id) {
-      // dropped within the same tile
-    }
-  },
-});
-```
-
-After:
-
-```ts
-const overlay = createDropOverlay(ctx, {
-  tile,
-  accepts: (data) => data.type === 'stabs',
-  onDrop({ data, source }) {
-    if (source?.parentTileId === tile.id) {
-      // dropped within the same tile
-    }
-  },
-});
-```
-
-Use `source?.parentTileId === tile.id` for own-child checks instead of the
-removed `ctx.isOwnChild(draggable, tile.id)`.
+`TilerContext.registerTile(tile, parent, depth)` now records the tile's depth
+and returns a dispose callback. `TileInstance` calls it from an effect cleanup;
+custom renderers built directly on the context must do the same. Registrations
+are token-checked so late disposal cannot remove a newer tile with the same id.
+Each `Tile` object must be mounted at most once per `TilerContext`; duplicate
+mounts throw in development. For another view, clone the layout or use a
+separate context.
 
 ## Sensor behavior differences
 

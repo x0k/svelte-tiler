@@ -180,8 +180,8 @@
 
   let { tile, parent, child }: TileProps<'tabs'> = $props();
 
-  // Scope entity ids to this component instance so multiple mounted views of
-  // the same tile don't replace each other's registrations.
+  // Scope entity ids to this component instance so multiple mounted tabs
+  // tiles don't replace each other's registrations.
   const instanceId = $props.id();
   const spacerDroppableId = `tabs:${instanceId}:spacer`;
   const tabDroppableId = (childId: string) =>

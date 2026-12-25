@@ -83,6 +83,27 @@ function createContext(layout: Tile) {
 
 type TileOperation = Parameters<TilerContext['removeTileDragSource']>[0];
 
+describe('TilerContext tile registration', () => {
+  test('rejects mounting the same tile more than once', () => {
+    const layout = leaf('root');
+    const { ctx } = createContext(layout);
+
+    expect(() => ctx.registerTile(layout, () => {}, 0)).toThrow(
+      'Tile "root" is mounted more than once in this TilerContext'
+    );
+  });
+
+  test('allows re-registering a tile after its registration is disposed', () => {
+    const layout = leaf('root');
+    const child = leaf('child');
+    const { ctx } = createContext(layout);
+    const dispose = ctx.registerTile(child, layout, 1);
+    dispose();
+
+    expect(() => ctx.registerTile(child, layout, 1)).not.toThrow();
+  });
+});
+
 describe('TilerContext source removal', () => {
   test('keeps a source container until a drop reinserting into it settles', async () => {
     const child = leaf('child');
