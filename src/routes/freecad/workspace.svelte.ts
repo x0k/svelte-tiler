@@ -275,7 +275,9 @@ export function createFreecadWorkspace({
         constraints: [...PANEL_CONSTRAINTS],
       };
       ctx.replace(
-        parent && parent.children.length < 2 ? parent : pivot,
+        parent && isSplit(parent) && parent.children.length < 2
+          ? parent
+          : pivot,
         Split.create({
           direction: type,
           children: tiles,

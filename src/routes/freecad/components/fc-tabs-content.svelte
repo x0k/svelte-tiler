@@ -34,6 +34,9 @@
       return undefined;
     }
     const isCenter = parts.hpart === 'center' && parts.vpart === 'center';
+    if (floatingWindow && !isCenter) {
+      return undefined;
+    }
     const sourceWindow = workspace.findFloatingWindowForTile(data.id);
     if (sourceWindow) {
       if (isCenter || sourceWindow.id === floatingWindow?.id) {

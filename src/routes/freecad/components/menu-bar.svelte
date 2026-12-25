@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Switch from '~icons/codicon/arrow-swap';
   import GitHub from '~icons/codicon/github-inverted';
 
   import type { FreecadWorkspace } from '../workspace.svelte.ts';
@@ -362,7 +363,7 @@
       <span>GitHub</span>
     </a>
     <a class="fc-top-link" href={resolve('/')} title="Switch to VS Code view">
-      <FcIcon name="theme" size={14} />
+      <Switch />
       <span>VS Code view</span>
     </a>
   </div>

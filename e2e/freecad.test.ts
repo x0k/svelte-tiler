@@ -489,6 +489,64 @@ test('splits a panel by dropping a tab on its edge', async ({ page }) => {
   expect(reportBox.x).toBeGreaterThan(documentBox.x + documentBox.width - 5);
 });
 
+test('rejects splitting a floating window by dropping onto its edge', async ({
+  page,
+}) => {
+  await page.goto('/freecad');
+
+  await page.getByRole('button', { name: 'Float Report view' }).click();
+  await page.getByRole('button', { name: 'Float Tasks' }).click();
+  await expect(page.locator('[data-testid=fc-floating-window]')).toHaveCount(2);
+
+  for (const name of ['Model', 'Property view']) {
+    await page.getByRole('menuitem', { name: 'View' }).click();
+    await page.getByRole('menuitem', { name: 'Panels' }).click();
+    await page.getByRole('menuitemcheckbox', { name }).click();
+  }
+  await page.getByRole('button', { name: 'Close README.md' }).click();
+
+  const reportWindow = page
+    .locator('[data-testid=fc-floating-window]')
+    .filter({ has: page.locator('.fc-report') });
+  const tasksWindow = page
+    .locator('[data-testid=fc-floating-window]')
+    .filter({ has: page.locator('.fc-tasks') });
+  const reportContent = reportWindow.locator('[data-tabs-content]');
+  const reportBox = await reportContent.boundingBox();
+  const titlebar = await tasksWindow
+    .locator('.fc-float-titlebar')
+    .boundingBox();
+  if (!reportBox || !titlebar) {
+    throw new Error('Floating windows are not visible');
+  }
+
+  await page.mouse.move(
+    titlebar.x + titlebar.width / 2,
+    titlebar.y + titlebar.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    titlebar.x + titlebar.width / 2 + 10,
+    titlebar.y + titlebar.height / 2 + 5,
+    { steps: 3 }
+  );
+  await page.mouse.move(reportBox.x + 20, reportBox.y + reportBox.height / 2, {
+    steps: 25,
+  });
+
+  await expect(reportContent).toHaveAttribute('data-over', 'false');
+
+  await page.mouse.up();
+
+  await expect(page.locator('.fc-floating-layer [data-split]')).toHaveCount(0);
+  await expect(reportWindow).toBeVisible();
+  await expect(
+    reportWindow.locator('.fc-float-body > [data-split]')
+  ).toHaveCount(0);
+  await expect(reportWindow.locator('[data-tabs-header]')).toHaveCount(1);
+  await expect(reportWindow.locator('.fc-report')).toBeVisible();
+});
+
 test('shows the About dialog with the package version', async ({ page }) => {
   await page.goto('/freecad');
 
