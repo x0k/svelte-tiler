@@ -1,5 +1,13 @@
 # svelte-tiler
 
+## 0.10.0
+
+### Minor Changes
+
+- Update `@x0k/svelte-dnd` to `^0.11.0`. `createTileSortable` now exposes `itemAt` and `edgeAt`. ([#32](https://github.com/x0k/svelte-tiler/pull/32))
+
+  [BREAKING] Remove the `dragAndDrop` export from `svelte-tiler`. Import `dragAndDrop` from `@x0k/svelte-dnd` instead.
+
 ## 0.9.0
 
 ### Minor Changes
