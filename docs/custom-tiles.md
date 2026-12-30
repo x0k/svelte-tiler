@@ -127,6 +127,7 @@ For userland grid or custom drop behavior, use the headless `DropOverlay` compon
 <script lang="ts">
   import {
     createDnd,
+    dragAndDrop,
     drop,
     itemType,
     own,
@@ -137,7 +138,6 @@ For userland grid or custom drop behavior, use the headless `DropOverlay` compon
   import { pointerSensor } from '@x0k/svelte-dnd/plugins/pointer-sensor';
   import { moveBehavior } from '@x0k/svelte-dnd/sortable';
   import {
-    dragAndDrop,
     createTileSortable,
     createTileTypeGuard,
     TilerContext,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     createDnd,
+    dragAndDrop,
     drop,
     isDragged,
     isOver,
@@ -23,7 +24,6 @@
   import DropOverlay from '#lib/components/drop-overlay.svelte';
   import SortableList from '#lib/components/sortable-list.svelte';
   import {
-    dragAndDrop,
     createTileTypeGuard,
     createTileTargetResolver,
     setTilerContext,

@@ -1,16 +1,11 @@
 import {
   createDraggable,
   createDroppable,
-  drag,
-  drop,
-  type AnyPlatform,
   type Dnd,
   type Draggable,
   type DragOperation,
   type Droppable,
   type DroppableOptions,
-  type EntityAttachment,
-  type PlatformElement,
 } from '@x0k/svelte-dnd';
 
 import type { TileDefinitions, TilerContext } from '../context.svelte.js';
@@ -42,25 +37,6 @@ export type TileDroppable = Droppable<Tile, Tile, TilePlatform>;
 
 /** An active tiler drag operation. */
 export type TileOperation = DragOperation<Tile, TilePlatform>;
-
-/** Attaches both sides of a draggable/droppable pair to one element. */
-export function dragAndDrop<
-  Item extends Data,
-  Data,
-  Plat extends AnyPlatform,
->(entities: {
-  draggable: Draggable<Item, Data, Plat>;
-  droppable: Droppable<Item, Data, Plat>;
-}): EntityAttachment<PlatformElement<Plat>> {
-  return (node) => {
-    const cleanupDrag = drag(entities.draggable)(node);
-    const cleanupDrop = drop(entities.droppable)(node);
-    return () => {
-      cleanupDrop?.();
-      cleanupDrag?.();
-    };
-  };
-}
 
 export interface TileDragSourceInfo {
   parentTileId: string;

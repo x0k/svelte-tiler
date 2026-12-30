@@ -20,12 +20,7 @@ export interface TileBase<Type extends string, InsertKeys extends PropertyKey> {
  * Common tile shape used where the concrete tile union is not known, for
  * example in isolated tile modules and drag-and-drop payloads.
  */
-export interface Tile {
-  id: string;
-  type: string;
-  children: Tile[];
-  readonly [tileInsertKeys]?: PropertyKey;
-}
+export type Tile = TileBase<string, PropertyKey>;
 
 /** Broad tile `type` discriminator; use `TileTypes<Definitions>` for registered types. */
 export type TileType = Tile['type'];

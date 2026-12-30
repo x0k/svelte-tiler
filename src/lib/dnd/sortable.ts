@@ -9,6 +9,7 @@ import {
   sortableConfig,
   type LayoutPlatform,
   type SortableBehavior,
+  type SortableList,
 } from '@x0k/svelte-dnd/sortable';
 
 import type { TileDefinitions, TilerContext } from '../context.svelte.js';
@@ -68,18 +69,27 @@ export interface CreateTileSortableOptions<
  * initialization. The returned sortable is not owned by the DnD context;
  * dispose it with `using` or register it with `own(ctx.dnd, sortable)`.
  */
+// Tile items already carry a string `id`, but `sortableConfig()`'s conditional
+// key option does not reduce for a generic item type. Intersecting with the
+// id shape selects the default id-based key path without leaking into the
+// public return type below.
+type IdentifiedItem<Item> = Item & { readonly id: string };
+
 export function createTileSortable<
   T extends Tile,
   Item extends T & TileInsertData<T>,
->(ctx: TileSortableContext, options: CreateTileSortableOptions<T, Item>) {
+>(
+  ctx: TileSortableContext,
+  options: CreateTileSortableOptions<T, Item>
+): SortableList<Item, '', Tile, TilePlatform> {
   const sortable = createSortableList(
     ctx.dnd,
-    sortableConfig({
+    sortableConfig<IdentifiedItem<Item>, Tile>({
       get axis() {
         return options.axis ?? 'x';
       },
       items: () => options.items,
-      accepts: (data) => options.accepts(data),
+      accepts: (data): data is IdentifiedItem<Item> => options.accepts(data),
       onEvent(event, context) {
         if (event.phase === 'drop' && event.source.kind === 'foreign') {
           if (
@@ -105,6 +115,20 @@ export function createTileSortable<
     return droppable;
   }
 
+  function registerItem(
+    entities: ReturnType<typeof sortable.item>,
+    index: number,
+    fallbackChildId: string
+  ) {
+    const child = options.tile.children[index];
+    ctx.registerTileDragSource(entities.draggable, {
+      parentTileId: options.tile.id,
+      childId: child?.id ?? fallbackChildId,
+    });
+    register(entities.droppable);
+    return entities;
+  }
+
   return {
     item(
       item: Item,
@@ -114,19 +138,28 @@ export function createTileSortable<
       const index = options.items.findIndex(
         (candidate) => candidate.id === item.id
       );
-      const child = options.tile.children[index];
-      ctx.registerTileDragSource(entities.draggable, {
-        parentTileId: options.tile.id,
-        childId: child?.id ?? item.id,
-      });
-      register(entities.droppable);
-      return entities;
+      return registerItem(entities, index, item.id);
+    },
+    itemAt(
+      listId: '',
+      index: number,
+      itemOptions?: Parameters<typeof sortable.itemAt>[2]
+    ): ReturnType<typeof sortable.itemAt> {
+      const entities = sortable.itemAt(listId, index, itemOptions);
+      return registerItem(
+        entities,
+        index,
+        options.items.at(index)?.id ?? entities.draggable.id
+      );
     },
     gap(listId: '', index: number) {
       return register(sortable.gap(listId, index));
     },
     edge(item: Item) {
       return sortable.edge(item);
+    },
+    edgeAt(listId: '', index: number) {
+      return sortable.edgeAt(listId, index);
     },
     [Symbol.dispose]() {
       sortable[Symbol.dispose]();
