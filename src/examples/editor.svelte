@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     createDnd,
+    dragAndDrop,
     dragHandle,
     drop,
     isDragged,
@@ -29,7 +30,6 @@
   import {
     createTileTargetResolver,
     createTileTypeGuard,
-    dragAndDrop,
     Panel,
     setTilerContext,
     TilerContext,
